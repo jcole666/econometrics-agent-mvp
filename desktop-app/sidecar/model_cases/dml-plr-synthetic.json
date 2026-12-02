@@ -1,0 +1,31 @@
+{
+  "id": "dml-plr-synthetic",
+  "model_id": "DoubleML-PLR",
+  "title": "doubleml-plr golden",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "PLR 跑通？"
+  },
+  "design_summary": "golden 数据。",
+  "identification": "教学。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "treatment": [
+      "d"
+    ],
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "doubleml plr"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/03-models/doubleml-plr/golden/data.csv",
+  "warnings": []
+}

@@ -1,0 +1,43 @@
+{
+  "id": "quantile-wage",
+  "model_id": "Quantile Regression",
+  "title": "工资分布分位异质性",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "教育回报在工资分布不同分位可能不同。"
+  },
+  "design_summary": "指定 quantile（如 0.1/0.5/0.9）对照 OLS。",
+  "identification": "条件分位效应 ≠ ATE。",
+  "required_roles": {
+    "y": "wage",
+    "x": [
+      "educ"
+    ]
+  },
+  "keywords": [
+    "分位数",
+    "quantile",
+    "异质性",
+    "分布",
+    "中位数"
+  ],
+  "column_aliases": {
+    "y": [
+      "wage",
+      "收入"
+    ],
+    "x": [
+      "educ",
+      "教育"
+    ]
+  },
+  "suggested_params": {
+    "quantile": 0.5
+  },
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

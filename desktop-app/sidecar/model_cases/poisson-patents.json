@@ -1,0 +1,44 @@
+{
+  "id": "poisson-patents",
+  "model_id": "Poisson",
+  "title": "专利/事故计数泊松",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "创新经济常见：企业专利数对研发投入的计数回归。"
+  },
+  "design_summary": "非负计数 Y；若过度分散改负二项。",
+  "identification": "条件均值模型；因果另议。",
+  "required_roles": {
+    "y": "patents",
+    "x": [
+      "rd"
+    ]
+  },
+  "keywords": [
+    "poisson",
+    "专利",
+    "计数",
+    "次数",
+    "事故"
+  ],
+  "column_aliases": {
+    "y": [
+      "patent",
+      "count",
+      "专利",
+      "次数"
+    ],
+    "x": [
+      "rd",
+      "研发",
+      "rnd"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

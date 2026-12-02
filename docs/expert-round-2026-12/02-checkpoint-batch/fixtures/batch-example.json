@@ -1,0 +1,47 @@
+{
+  "checkpoint": {
+    "checkpoint_id": "cp001",
+    "project_id": "sample_city_panel",
+    "dataset_id": "sample_city_panel",
+    "dataset_hash": "demo-hash",
+    "dictionary_version": 2,
+    "research_question": "数字经济如何影响城市创新？",
+    "model_defaults": { "rdd_bandwidth": null },
+    "readonly": true
+  },
+  "submit": {
+    "checkpoint_id": "cp001",
+    "intent": "exploratory",
+    "specs": [
+      {
+        "spec_id": "s1",
+        "model": "OLS",
+        "y": "创新指数",
+        "x": ["数字经济发展指数"],
+        "controls": ["宽带接入率"],
+        "params": {}
+      },
+      {
+        "spec_id": "s2",
+        "model": "OLS",
+        "y": "创新指数",
+        "x": ["数字经济发展指数", "宽带接入率"],
+        "controls": [],
+        "params": {}
+      },
+      {
+        "spec_id": "s3",
+        "model": "Panel Fixed Effects",
+        "y": "创新指数",
+        "x": ["数字经济发展指数"],
+        "controls": [],
+        "params": { "entity": "城市", "time": "年份" }
+      }
+    ]
+  },
+  "expected_batch_meta": {
+    "spec_count": 3,
+    "expected_false_positives": 0.15,
+    "tree_shape": "一个 batch 节点下挂 3 个 spec 子节点"
+  }
+}

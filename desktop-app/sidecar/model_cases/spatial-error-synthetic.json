@@ -1,0 +1,29 @@
+{
+  "id": "spatial-error-synthetic",
+  "model_id": "SpatialError",
+  "title": "仓库 spatial-error golden",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "SEM 估计？"
+  },
+  "design_summary": "golden CSV。",
+  "identification": "教学。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "spatial error",
+    "sem"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/03-models/spatial-error/golden/data.csv",
+  "warnings": []
+}

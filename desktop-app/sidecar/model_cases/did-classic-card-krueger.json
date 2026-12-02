@@ -1,0 +1,66 @@
+{
+  "id": "did-classic-card-krueger",
+  "model_id": "DID",
+  "title": "新泽西–宾州最低工资（设计复述）",
+  "kind": "classic_design",
+  "study": {
+    "authors": "Card & Krueger",
+    "year": "1994",
+    "question": "最低工资上调如何影响就业？"
+  },
+  "design_summary": "两州截面前后对比：处理州提高最低工资，对照州不变。",
+  "identification": "双重差分；平行趋势需论证。",
+  "required_roles": {
+    "y": [
+      "employment",
+      "fte",
+      "就业"
+    ],
+    "treatment": [
+      "treat",
+      "state",
+      "处理"
+    ],
+    "time": [
+      "year",
+      "post",
+      "年份",
+      "时间"
+    ],
+    "entity": [
+      "store",
+      "id",
+      "门店",
+      "个体"
+    ]
+  },
+  "keywords": [
+    "最低工资",
+    "did",
+    "双重差分",
+    "政策",
+    "试点",
+    "card",
+    "krueger"
+  ],
+  "column_aliases": {
+    "y": [
+      "y",
+      "employment"
+    ],
+    "treat": [
+      "treat",
+      "treated"
+    ],
+    "year": [
+      "year",
+      "time"
+    ]
+  },
+  "suggested_params": {
+    "policy_period": 1992
+  },
+  "warnings": [
+    "不引用原文系数；仅存设计卡片。"
+  ]
+}

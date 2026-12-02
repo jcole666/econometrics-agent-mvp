@@ -1,0 +1,31 @@
+{
+  "id": "dml-irm-synthetic",
+  "model_id": "DoubleML-IRM",
+  "title": "doubleml-irm golden",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "IRM 跑通？"
+  },
+  "design_summary": "golden。",
+  "identification": "教学。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "treatment": [
+      "d"
+    ],
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "doubleml irm"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/03-models/doubleml-irm/golden/data.csv",
+  "warnings": []
+}

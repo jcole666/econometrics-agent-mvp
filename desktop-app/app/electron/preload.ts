@@ -32,6 +32,9 @@ contextBridge.exposeInMainWorld("workbench", {
   saveReportPdf: (payload: { fileName: string; title: string; markdown: string }) => {
     return ipcRenderer.invoke("save-report-pdf", payload);
   },
+  saveBinaryFile: (payload: { fileName: string; base64: string; title?: string }) => {
+    return ipcRenderer.invoke("save-binary-file", payload);
+  },
   saveImageFile: (payload: { fileName: string; dataUrl: string }) => {
     return ipcRenderer.invoke("save-image-file", payload);
   }

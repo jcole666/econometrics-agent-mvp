@@ -1,0 +1,41 @@
+{
+  "id": "panel-fe-classic",
+  "model_id": "Panel Fixed Effects",
+  "title": "城市/企业面板 TWFE",
+  "kind": "classic_design",
+  "study": {
+    "authors": "面板应用",
+    "year": "—",
+    "question": "控制固定效应后 x 与 y 关系？"
+  },
+  "design_summary": "个体+时间 FE；聚类到个体。",
+  "identification": "组内变异。",
+  "required_roles": {
+    "y": [
+      "gdp",
+      "y"
+    ],
+    "x": [
+      "invest"
+    ],
+    "entity": [
+      "city",
+      "firm",
+      "entity"
+    ],
+    "time": [
+      "year",
+      "time"
+    ]
+  },
+  "keywords": [
+    "面板",
+    "固定效应",
+    "fe",
+    "twfe",
+    "城市"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "warnings": []
+}

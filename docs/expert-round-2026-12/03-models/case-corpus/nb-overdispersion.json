@@ -1,0 +1,41 @@
+{
+  "id": "nb-overdispersion",
+  "model_id": "Negative Binomial",
+  "title": "过度分散计数负二项",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "当方差远大于均值时，用 NB 替代 Poisson。"
+  },
+  "design_summary": "计数 Y + 分散参数；与 Poisson 对照。",
+  "identification": "仍是条件均值框架。",
+  "required_roles": {
+    "y": "counts",
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "负二项",
+    "过度分散",
+    "nbreg",
+    "方差"
+  ],
+  "column_aliases": {
+    "y": [
+      "count",
+      "专利",
+      "事故"
+    ],
+    "x": [
+      "x",
+      "treat"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

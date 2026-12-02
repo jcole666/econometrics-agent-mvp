@@ -1,0 +1,33 @@
+{
+  "id": "spatial-lag-classic",
+  "model_id": "SpatialLag",
+  "title": "增长溢出 SAR",
+  "kind": "classic_design",
+  "study": {
+    "authors": "空间经济应用",
+    "year": "—",
+    "question": "邻居增长是否影响本地？"
+  },
+  "design_summary": "Wy 进入 SAR；需权重。",
+  "identification": "截面空间依赖。",
+  "required_roles": {
+    "y": [
+      "gdp",
+      "y"
+    ],
+    "x": [
+      "invest"
+    ]
+  },
+  "keywords": [
+    "空间滞后",
+    "sar",
+    "spatial lag",
+    "溢出"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "warnings": [
+    "须自备 spatial_weights。"
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "id": "quantile-synthetic",
+  "model_id": "Quantile Regression",
+  "title": "median 回归练习",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "τ=0.5 估计？"
+  },
+  "design_summary": "默认中位数。",
+  "identification": "教学。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "quantile",
+    "分位"
+  ],
+  "column_aliases": {},
+  "suggested_params": {
+    "quantile": 0.5
+  },
+  "fixture_path": "docs/expert-round-2026-12/03-models/rdd/golden/data.csv",
+  "warnings": []
+}

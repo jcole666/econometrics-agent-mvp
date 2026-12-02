@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
-import type { ModelRunRecord, VariableDictionary } from "../types";
+import type { CheckpointRecord, ModelRunRecord, VariableDictionary } from "../types";
 import { displayName } from "../variableDictionary";
 import { VersionTree } from "./VersionTree";
 
 interface Props {
   runs: ModelRunRecord[];
+  checkpoints?: CheckpointRecord[];
   activeVersionId: string | null;
   viewingVersionId: string | null;
   dictionary: VariableDictionary | null;
@@ -14,13 +15,16 @@ interface Props {
   onOpen: (record: ModelRunRecord) => void;
   onContinue: (record: ModelRunRecord) => void;
   onCompare: (leftId: string, rightId: string) => void;
+  onRestoreCheckpoint?: (checkpointId: string) => void;
   compact?: boolean;
+  showMinimap?: boolean;
 }
 
 const DOT_TONES = ["tone-sage", "tone-tea", "tone-mist", "tone-clay", "tone-lilac"] as const;
 
 export function ModelRunHistory({
   runs,
+  checkpoints = [],
   activeVersionId,
   viewingVersionId,
   dictionary,
@@ -29,7 +33,9 @@ export function ModelRunHistory({
   onOpen,
   onContinue,
   onCompare,
-  compact = false
+  onRestoreCheckpoint,
+  compact = false,
+  showMinimap = false
 }: Props) {
   const [selected, setSelected] = useState<string[]>([]);
   const [treeOpen, setTreeOpen] = useState(false);
@@ -53,12 +59,17 @@ export function ModelRunHistory({
     <div className={`run-history ${compact ? "run-history-compact" : ""}`}>
       <div className="run-history-head">
         <span className="note">
-          每次运行记下当时选的变量；想接着换变量，点「接着探究」。
+          冻结点锁定跑前状态；分叉用「接着探究」；同冻结点批跑并行。
           {activeVersionId ? ` HEAD → ${activeVersionId}` : ""}
         </span>
         <div className="run-history-tools">
-          <button type="button" className="secondary" disabled={runs.length === 0} onClick={() => setTreeOpen(true)}>
-            打开树形图
+          <button
+            type="button"
+            className="secondary"
+            disabled={runs.length === 0 && checkpoints.length === 0}
+            onClick={() => setTreeOpen(true)}
+          >
+            打开版本图
           </button>
           {!compact ? (
             <button
@@ -75,6 +86,22 @@ export function ModelRunHistory({
 
       {notice ? <p className="note">{notice}</p> : null}
 
+      {showMinimap && (runs.length > 0 || checkpoints.length > 0) ? (
+        <div className="version-minimap">
+          <VersionTree
+            runs={runs}
+            checkpoints={checkpoints}
+            activeVersionId={activeVersionId}
+            viewingVersionId={viewingVersionId}
+            dictionary={dictionary}
+            onOpen={onOpen}
+            onContinue={onContinue}
+            onRestoreCheckpoint={onRestoreCheckpoint}
+            compact
+          />
+        </div>
+      ) : null}
+
       {runs.length === 0 ? (
         <div className="empty compact-empty">还没有运行版本。跑通一次模型后，这里会记下你选过的变量组合。</div>
       ) : (
@@ -86,6 +113,7 @@ export function ModelRunHistory({
             const tone = DOT_TONES[index % DOT_TONES.length];
             const vars = formatVars(run, dictionary);
             const summary = run.research_question?.trim() || vars;
+            const relation = describeRelation(run);
             return (
               <article
                 key={run.version_id}
@@ -120,14 +148,18 @@ export function ModelRunHistory({
                       {run.version_id}
                     </button>
                     {isHead ? <span className="run-chip soft">HEAD</span> : null}
+                    {run.batch_id ? <span className="run-chip soft">批并行</span> : null}
                     <span className="run-beat-summary" title={summary}>
                       {vars}
                     </span>
-                    <span className="run-beat-meta">{run.parent_id ? `← ${run.parent_id}` : "起点"}</span>
+                    <span className="run-beat-meta" title={relation}>
+                      {relation}
+                    </span>
                   </div>
                   {isFocused || isViewing ? (
                     <div className="run-beat-pop">
                       <p>{summary}</p>
+                      <p className="note">{relation}</p>
                       <div className="run-beat-actions">
                         <button type="button" className="secondary" onClick={() => onOpen(run)}>
                           查看结果
@@ -160,6 +192,7 @@ export function ModelRunHistory({
         <FloatingTreeDialog
           onClose={() => setTreeOpen(false)}
           runs={runs}
+          checkpoints={checkpoints}
           activeVersionId={activeVersionId}
           viewingVersionId={viewingVersionId}
           dictionary={dictionary}
@@ -171,6 +204,14 @@ export function ModelRunHistory({
             onContinue(record);
             setTreeOpen(false);
           }}
+          onRestoreCheckpoint={
+            onRestoreCheckpoint
+              ? (checkpointId) => {
+                  onRestoreCheckpoint(checkpointId);
+                  setTreeOpen(false);
+                }
+              : undefined
+          }
         />
       ) : null}
     </div>
@@ -180,19 +221,23 @@ export function ModelRunHistory({
 function FloatingTreeDialog({
   onClose,
   runs,
+  checkpoints,
   activeVersionId,
   viewingVersionId,
   dictionary,
   onOpen,
-  onContinue
+  onContinue,
+  onRestoreCheckpoint
 }: {
   onClose: () => void;
   runs: ModelRunRecord[];
+  checkpoints: CheckpointRecord[];
   activeVersionId: string | null;
   viewingVersionId: string | null;
   dictionary: VariableDictionary | null;
   onOpen: (record: ModelRunRecord) => void;
   onContinue: (record: ModelRunRecord) => void;
+  onRestoreCheckpoint?: (checkpointId: string) => void;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{
@@ -296,14 +341,14 @@ function FloatingTreeDialog({
         className="version-tree-dialog is-floating"
         role="dialog"
         aria-modal="true"
-        aria-label="版本树形图"
+        aria-label="Git 风格版本图"
         style={{ left: frame.x, top: frame.y, width: frame.w, height: frame.h }}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="version-tree-dialog-head is-draggable" onPointerDown={beginMove}>
           <div>
             <strong>探究路径</strong>
-            <p className="note">四层展开，父节点在自己的分支正中。悬停圆点看当时的 Y/X。</p>
+            <p className="note">真实 DAG：检查点 → 运行；parent 分叉；同批并排。HEAD 在左主干。</p>
           </div>
           <button type="button" className="secondary" onClick={onClose} onPointerDown={(event) => event.stopPropagation()}>
             关闭
@@ -312,17 +357,28 @@ function FloatingTreeDialog({
         <div className="version-tree-dialog-body">
           <VersionTree
             runs={runs}
+            checkpoints={checkpoints}
             activeVersionId={activeVersionId}
             viewingVersionId={viewingVersionId}
             dictionary={dictionary}
             onOpen={onOpen}
             onContinue={onContinue}
+            onRestoreCheckpoint={onRestoreCheckpoint}
           />
         </div>
         <div className="version-tree-resize" onPointerDown={beginResize} aria-label="拖动缩放窗口" />
       </div>
     </div>
   );
+}
+
+function describeRelation(run: ModelRunRecord): string {
+  const parts: string[] = [];
+  if (run.checkpoint_id) parts.push(`冻结点 ${run.checkpoint_id}`);
+  if (run.batch_id) parts.push(`批并行 ${run.batch_id}`);
+  if (run.parent_id) parts.push(`分叉自 ${run.parent_id}`);
+  if (!parts.length) parts.push("根运行");
+  return parts.join(" · ");
 }
 
 function formatVars(run: ModelRunRecord, dictionary: VariableDictionary | null) {

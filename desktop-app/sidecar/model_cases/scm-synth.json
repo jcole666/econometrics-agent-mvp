@@ -1,0 +1,37 @@
+{
+  "id": "scm-synth",
+  "model_id": "Synthetic Control",
+  "title": "合成控制练习",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "单处理单位练习。"
+  },
+  "design_summary": "一个 treat=1 单位。",
+  "identification": "政策前拟合。",
+  "required_roles": {
+    "y": "y",
+    "entity": "id",
+    "time": "year",
+    "treatment": "treat"
+  },
+  "keywords": [
+    "scm",
+    "合成控制"
+  ],
+  "column_aliases": {
+    "entity": [
+      "id",
+      "state"
+    ],
+    "treatment": [
+      "treat"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

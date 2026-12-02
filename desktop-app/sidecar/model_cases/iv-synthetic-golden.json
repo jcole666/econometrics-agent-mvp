@@ -1,0 +1,33 @@
+{
+  "id": "iv-synthetic-golden",
+  "model_id": "IV-2SLS",
+  "title": "仓库 IV golden",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "工具 z 识别 x 对 y 的效应？"
+  },
+  "design_summary": "小样本线性 IV 练习。",
+  "identification": "教学 2SLS。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "x": [
+      "x_endo"
+    ],
+    "instrument": [
+      "z"
+    ]
+  },
+  "keywords": [
+    "iv",
+    "2sls",
+    "工具"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/03-models/iv-2sls/golden/data.csv",
+  "warnings": []
+}

@@ -1,11 +1,15 @@
 ﻿# 小计（计量建模工作台）模型选择与前提条件检验动态指导框架
 
-**文档版本**：v2.1（项目实际代码对齐版）
-**编制日期**：2026年7月4日
+> **状态说明（对齐产品 v0.10.2）**：本文是**设计/检验框架参考**，不是运行时能力宣称。  
+> 当前可估计模型清单、诚实边界与已落地能力以 [`capability-matrix.md`](capability-matrix.md) 为准（目录内 **22 个模型均可 `/run-model` 估计**，含 DID / RDD / IV 等）。  
+> 文中若出现「仅 OLS/Logit/面板 FE 可跑、其余只出代码模板」等旧表述，一律以能力矩阵覆盖。
+
+**文档版本**：v2.1（检验框架参考；能力事实见 capability-matrix）
+**编制日期**：2026年7月4日（页眉状态已于 2026-12-02 按 v0.10.2 标注）
 **编制者**：计量摆渡人
 **项目仓库**：https://github.com/jcole666/econometrics-agent-mvp
-**适用范围**：小计桌面端完成数据画像（/profile-data）和变量识别（/infer-variables）后的模型推荐（/recommend-model）、代码生成（generate_code）与模型运行（/run-model）阶段
-**设计原则**：理论驱动 + 规则优先（model_selector.py规则引擎）+ LLM增强（华为MaaS）+ 人机协作决策
+**适用范围**：模型推荐与前提检验的教学/Agent 参考；实际端点与估计范围以 sidecar 与能力矩阵为准
+**设计原则**：理论驱动 + 规则优先（model_selector.py规则引擎）+ LLM增强 + 人机协作决策
 
 ---
 
@@ -43,7 +47,7 @@
   ├── 根据 selected_model，读取 §2.x.5 的代码模板（来自 code_generator.py）
   ├── 将模板中的占位符 `<<PLACEHOLDER>>` 替换为实际值
   ├── 若模型支持 /run-model → 通过 model_runner.py 执行并返回系数表
-  ├── 若模型仅支持代码模板 → 输出代码供用户本地运行
+  ├── 若目录外/未实现模型 → 说明边界并给出检查清单或代码参考（以 capability-matrix 为准）
   └── 输出：模型估计结果 + 诊断检验结果
 ```
 
@@ -119,28 +123,26 @@ Agent在检验失败时，根据严重级别决定处理方式：
 
 **[ACTION] 框架的核心职责**：
 
-1. **模型筛选**：根据数据结构特征与研究问题类型，从六种核心模型中判定适用候选集
-2. **前提验证**：对每种候选模型进行系统性假设检验，输出通过/不通过/需补充信息的判断
-3. **交互触发**：在关键决策点（前提不满足、数据特征异常、备选模型竞争）触发用户确认
-4. **代码调度**：根据模型选择结果，通过 code_generator.py 生成代码模板，支持 /run-model 真实执行或提供检查清单
+1. **模型筛选**：根据数据结构与研究问题，从候选模型中判定适用集（产品侧现为 22 模型目录，见 capability-matrix）
+2. **前提验证**：对候选模型做系统性假设检验，输出通过/不通过/需补充信息
+3. **交互触发**：在关键决策点触发用户确认
+4. **执行调度**：优先 `/run-model` 真实估计；代码模板与指南 RAG 为辅助
 
 **[ACTION] 框架不适用的情境**：
 
-- 用户尚未明确研究问题（应先通过 /infer-variables 完成变量识别）
-- 数据未完成字段画像（应先通过 /profile-data 完成数据体检，获取 columns/dtype/missing/unique 等信息）
-- 模型类型超出六种核心模型范围（如门槛回归、合成控制法、分位数回归等扩展模型，当前版本小计不支持）
-- 当前版本中 DID、RDD、IV-2SLS 在 model_runner.py 中不支持真实执行（仅提供代码模板），前提检验清单以"检查清单"形式提供给用户自主评估
+- 用户尚未明确研究问题（应先完成变量识别）
+- 数据未完成字段画像（应先 `/profile-data`）
+- 模型不在当前产品目录内（以 capability-matrix 为准；门槛回归等仍可能未收录）
 
-### 1.2 模型执行能力矩阵（与 model_runner.py 实际能力对齐）
+### 1.2 模型执行能力矩阵（摘要；完整表见 capability-matrix）
 
-| 模型 | 推荐方式 | 执行方式 | model_runner.py 支持 | 底层库 |
-|------|----------|----------|---------------------|--------|
-| OLS | /recommend-model | /run-model 软件内真实运行 | ✅ 完整估计+系数表 | statsmodels OLS (cov_type='HC1') |
-| Logit | /recommend-model | /run-model 软件内真实运行 | ✅ 含0/1校验，自动异常处理 | statsmodels Logit (MLE, disp=False) |
-| Panel Fixed Effects | /recommend-model | /run-model 软件内真实运行 | ✅ 双向FE+个体聚类SE（需 entity_column + time_column） | linearmodels PanelOLS (entity_effects=True, time_effects=True, cov_type='clustered', cluster_entity=True) |
-| DID | /recommend-model | 代码模板+检查清单 | ❌ 仅 generate_code() 提供 Python 模板 | 用户本地 statsmodels 运行 |
-| RDD | /recommend-model | 代码模板+检查清单 | ❌ 仅 generate_code() 提供 Python 模板 | 用户本地 statsmodels 运行 |
-| IV-2SLS | /recommend-model | 代码模板+检查清单 | ❌ 仅 generate_code() 提供 Python 模板 | 用户本地 linearmodels IV2SLS 运行 |
+| 模型 | 推荐 | 执行 | 状态（v0.10.2） |
+|------|------|------|----------------|
+| OLS / Logit / Probit / 面板 FE 等 | /recommend-model | /run-model | ✅ 可估计 |
+| DID / 事件研究 / 交错 DID / 合成控制 | 同上 | /run-model | ✅ 可估计（诚实边界见矩阵） |
+| RDD / 模糊 RDD | 同上 | /run-model + /rdd/scan | ✅ 可估计 |
+| IV-2SLS / GMM / PSM / Heckman | 同上 | /run-model | ✅ 可估计 |
+| SpatialLag / SpatialError / DoubleML | 同上 | /run-model | ✅ 可估计 |
 
 ### 1.3 人机协作交互机制
 
@@ -529,7 +531,7 @@ $$Y_{it} = \alpha_i + \lambda_t + \delta \cdot DID_{it} + X_{it}\beta + \varepsi
 
 #### 2.3.5 代码模板（与 code_generator.py 实际输出对齐）
 
-**注意**：当前版本小计中 DID 不支持 `/run-model` 真实执行。`code_generator.py` 提供代码模板，`model_runner.py` 的 `SUPPORTED_RUN_MODELS` 中不含 DID。用户需将生成的代码复制到本地 Python 环境运行。
+**注意（已过时表述已更正）**：自 v0.10.x 起 DID 等已支持 `/run-model` 真实估计。下方代码块仅作教学/对照模板；产品执行以 `model_runner` / capability-matrix 为准。
 
 ```
 [CODE-TEMPLATE: DID]（来源：code_generator.py generate_code("DID", request)）
@@ -1002,10 +1004,10 @@ Mundlak, Y. (1978). On the pooling of time series and cross section data. *Econo
 
 ### 4.8 软件与实现
 
-本项目（小计 v0.1.0）计量核心基于 statsmodels 和 linearmodels，不依赖 statsPAI。代码模板参见 `desktop-app/sidecar/services/code_generator.py`，模型执行器参见 `desktop-app/sidecar/services/model_runner.py`。
+本项目（小计，当前产品见 `CHANGELOG.md` / `capability-matrix.md`）计量核心基于 statsmodels、linearmodels 等；另有 `estimators_rigorous`、空间 / DoubleML 等路径。代码模板参见 `desktop-app/sidecar/services/code_generator.py`，模型执行器参见 `model_runner.py`。
 
 ---
 
-*文档编制说明：本框架由计量摆渡人编制，供小计桌面端在模型选择与前提条件检验阶段调用。代码模板来自 code_generator.py 的实际输出，模型执行逻辑来自 model_runner.py 的实际实现。框架的交互确认机制确保Agent在遇到不确定性时能够与用户协作决策，而非静默地做出可能错误的建模选择。LLM增强功能通过华为MaaS API实现，LLM不可用时自动回退规则引擎。*
+*文档编制说明：本框架供模型选择与前提检验阶段参考。交互确认机制要求 Agent 在不确定性下与用户协作，而非静默建模。LLM 不可用时回退规则引擎。运行时「能跑哪些模型」以 capability-matrix 为准。*
 
-*Agent使用说明（小计桌面端）：Agent应首先阅读文档顶部的"快速执行协议"部分以获取完整执行流程概览，随后按照 [PROTOCOL-STEP] 顺序执行各步骤。路由规则应与 model_selector.py 中 select_model() 函数的实际逻辑保持一致。在执行模型的前提条件检验时，Agent应按 §2.x.2 中的 [CHECK] 清单逐项执行。对于支持软件内运行的模型（OLS/Logit/面板FE），通过 /run-model 端点执行；对于暂不支持真实执行的模型（DID/RDD/IV-2SLS），通过 /recommend-model 端点提供代码模板和检查清单。遇到 [TRIGGER] 标记时通过前端UI触发用户交互确认。所有代码模板的占位符格式为 `<<PLACEHOLDER>>`。*
+*Agent 使用说明：先读顶部「快速执行协议」与 capability-matrix。路由规则尽量与 `model_selector.py` 一致；前提检验可参考 §2.x.2 的 [CHECK]。目录内模型一律优先走 `/run-model` 真实估计；指南 RAG / missing_checks / 案例匹配为辅助说明，不替代估计。遇到 [TRIGGER] 经前端请用户确认。代码模板占位符格式为 `<<PLACEHOLDER>>`。*

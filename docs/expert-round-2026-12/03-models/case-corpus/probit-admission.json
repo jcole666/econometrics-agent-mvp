@@ -1,0 +1,44 @@
+{
+  "id": "probit-admission",
+  "model_id": "Probit",
+  "title": "录取/通过概率 Probit",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "教育/考试场景：是否录取的 Probit。"
+  },
+  "design_summary": "正态潜变量假设下的 0/1 结果；报告边际效应。",
+  "identification": "选择模型，非因果保证。",
+  "required_roles": {
+    "y": "admit",
+    "x": [
+      "score",
+      "gpa"
+    ]
+  },
+  "keywords": [
+    "probit",
+    "录取",
+    "通过",
+    "二分类"
+  ],
+  "column_aliases": {
+    "y": [
+      "admit",
+      "pass",
+      "录取"
+    ],
+    "x": [
+      "score",
+      "grade",
+      "分数",
+      "成绩"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

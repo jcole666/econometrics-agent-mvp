@@ -1,0 +1,29 @@
+{
+  "id": "probit-synthetic-golden",
+  "model_id": "Probit",
+  "title": "仓库 Probit golden",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "二元 y 与 x1？"
+  },
+  "design_summary": "golden CSV。",
+  "identification": "教学。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "probit",
+    "golden"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/03-models/probit/golden/data.csv",
+  "warnings": []
+}

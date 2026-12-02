@@ -31,22 +31,37 @@ import { ChangeEvent, CSSProperties, PointerEvent as ReactPointerEvent, useEffec
 
 import {
   chat,
+  compareBatch,
   compareModelRuns,
   confirmVariableDict,
+  createCheckpoint,
   createModelRun,
   explainModel,
+  exportBatch,
+  exportReportDocx,
+  fetchModelCatalog,
+  fetchModelGuide,
   generateReport,
+  getCheckpoint,
   getHealth,
   getVariableDict,
+  identifyDidSkill,
+  identifyIvSkill,
+  identifyRddSkill,
   inferVariableDict,
   inferVariables,
+  listCheckpoints,
   listModelRuns,
   loadSampleFile,
   loadSampleProfile,
+  matchCases,
   previewVariableDictPatch,
   profileData,
   recommendModel,
+  rerunCheckpoint,
   runModel,
+  scanRddCandidates,
+  submitBatch,
   updateModelRunExplanation
 } from "./api";
 import {
@@ -78,7 +93,7 @@ import {
   type ModelSettings
 } from "./modelSettings";
 import { ChatMessageBody, MarkdownBody, ThinkingMessage } from "./markdown";
-import { saveReportMarkdown, saveReportPdf } from "./reportExport";
+import { saveReportDocx, saveReportMarkdown, saveReportPdf } from "./reportExport";
 import { dtypeLabel } from "./dtypeLabel";
 import { ExplanationCard } from "./components/ExplanationCard";
 import { ModelRunCompare } from "./components/ModelRunCompare";
@@ -121,13 +136,25 @@ import {
   type RailId,
   type RailWidths
 } from "./workbenchLayout";
+import {
+  applyCaseMappingPayload,
+  buildSpatialWeights,
+  clientMissingChecks,
+  defaultBatchSpecs,
+  mergeSuggestedMapping,
+  parseBatchSpecs,
+  type SpatialMode
+} from "./modelWorkflow";
 import type {
+  CaseMatchResponse,
   ChatContext,
   ChatMessage,
   CoefficientResult,
+  CheckpointRecord,
   DataProfile,
   InferVariablesResponse,
   ModelExplanation,
+  ModelGuideResponse,
   ModelRecommendation,
   ModelRequest,
   ModelRunCompareResponse,
@@ -141,15 +168,36 @@ import type {
   VariableDictionary
 } from "./types";
 
+import { buildChatContext, buildProjectMemory, splitList } from "./chatContextBuilders";
+import { RunResultPanel } from "./components/RunResultPanel";
+import { MODEL_OPTIONS } from "./modelOptions";
+import { formatNumber, providerLabel } from "./resultFormatters";
+import {
+  buildCollaborationCheckpoints,
+  buildReportNotes,
+  buildResearchPath,
+  dataFileType,
+  type CheckpointTarget,
+} from "./researchPath";
+import { AnalysisFlow } from "./components/AnalysisFlow";
+import { AnalysisSteps } from "./components/AnalysisSteps";
+import { SampleScenarioBrief, DataQualityBrief } from "./components/DataStepViews";
+import {
+  ColumnResizeHandle,
+  Panel,
+  PanelResizeHandle,
+  SettingsDialog,
+  UserGuideView,
+} from "./components/WorkbenchChrome";
+
+
 const QUESTION_PLACEHOLDER = `例如：${SAMPLE_SCENARIO.question}`;
 const COLUMNS_PLACEHOLDER = `例如：${SAMPLE_SCENARIO.columns}`;
 const DEPENDENT_VARIABLE_PLACEHOLDER = `例如：${SAMPLE_SCENARIO.dependentVariable}`;
 const INDEPENDENT_VARIABLES_PLACEHOLDER = `例如：${SAMPLE_SCENARIO.independentVariables}`;
 const CHAT_PLACEHOLDER = "例如：把创新指数设为 Y，并推荐模型";
 const SETUP_SKIP_KEY = "econometrics-agent.setup-skipped";
-type BusyKey = "profile" | "infer" | "recommend" | "run" | "chat" | "report" | "sample" | "dictionary";
 type ResizeEdge = "left" | "right";
-type CheckpointTarget = "question" | "data" | "variables" | "recommendation" | "risk";
 
 interface ResizeSession {
   edge: ResizeEdge;
@@ -165,486 +213,7 @@ interface PanelResizeSession {
   height: number;
 }
 
-interface ResearchPath {
-  question: string;
-  questionCandidates: string[];
-  structure: string;
-  outcome: string;
-  coreVariables: string[];
-  controls: string[];
-  model: string;
-  assumptions: string[];
-  risks: string[];
-  nextSteps: string[];
-}
-
-interface CollaborationCheckpoint {
-  id: string;
-  target: CheckpointTarget;
-  title: string;
-  detail: string;
-  badge: string;
-}
-
-const MODEL_OPTIONS = [
-  { value: "OLS", label: "OLS 线性回归" },
-  { value: "Logit", label: "Logit 二元选择" },
-  { value: "Panel Fixed Effects", label: "面板固定效应" },
-  { value: "DID", label: "DID 双重差分" },
-  { value: "RDD", label: "RDD 断点回归" },
-  { value: "IV-2SLS", label: "IV-2SLS 工具变量" }
-];
-
-/** 字段列表切分：中文逗号、顿号、分号都当分隔符，避免用户打全角逗号就「列不存在」。 */
-function splitList(value: string): string[] {
-  return value
-    .split(/[,，、;；]+/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-function formatNumber(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) {
-    return "";
-  }
-  return Math.abs(value) >= 1000 ? value.toFixed(1) : value.toFixed(4);
-}
-
-function formatPercent(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) {
-    return "0%";
-  }
-  return `${(value * 100).toFixed(value > 0 && value < 0.01 ? 1 : 0)}%`;
-}
-
-/** 画像里的数值范围：没有范围（文本列、全空列）一律「—」，不假装有。 */
-function formatRangeBound(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return "—";
-  const abs = Math.abs(value);
-  const digits = abs >= 1000 ? 0 : abs >= 1 ? 3 : 4;
-  return value
-    .toFixed(digits)
-    .replace(/(\.\d*?)0+$/, "$1")
-    .replace(/\.$/, "");
-}
-
-/** 样例值的编码还原：字典里录了 1=高一，就把 1 显示成「高一」（去重，样例值常有重复）。 */
-function decodeSamples(column: ProfileColumn, dictionary?: VariableDictionary | null): string | null {
-  const labels = dictionary?.entries?.[column.name]?.value_labels;
-  if (!labels) return null;
-  const decoded = Array.from(
-    new Set(
-      column.sample_values
-        .map((value) => labels[String(value).trim()])
-        .filter((item): item is string => Boolean(item))
-    )
-  );
-  return decoded.length > 0 ? `编码：${decoded.join("、")}` : null;
-}
-
-function providerLabel(provider: string | undefined): string {
-  if (provider === "custom_model") return "自定义模型";
-  if (provider === "huawei_maas") return "华为云 MaaS";
-  if (provider === "model_error") return "模型连接";
-  return "本地规则";
-}
-
-function modelLabel(model: string | undefined): string {
-  return MODEL_OPTIONS.find((item) => item.value === model)?.label ?? model ?? "";
-}
-
-function hasNumber(value: number | null | undefined): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
-
-function isIntercept(variable: string): boolean {
-  return variable.trim().toLowerCase() === "const";
-}
-
-function translateVariable(variable: string): string {
-  if (variable.trim().toLowerCase() === "const") return "截距";
-  return variable;
-}
-
-function coefficientDirection(value: number | null | undefined): string {
-  if (!hasNumber(value) || Math.abs(value) < 1e-10) return "接近 0";
-  return value > 0 ? "正向" : "负向";
-}
-
-function significanceText(pValue: number | null | undefined): string {
-  if (!hasNumber(pValue)) return "p 值暂缺";
-  if (pValue <= 0.01) return "1% 水平显著";
-  if (pValue <= 0.05) return "5% 水平显著";
-  if (pValue <= 0.1) return "10% 水平边际显著";
-  return "暂未通过常用显著性检验";
-}
-
-function mainCoefficient(coefficients: CoefficientResult[]): CoefficientResult | null {
-  return (
-    coefficients.find((item) => !isIntercept(item.variable) && hasNumber(item.coefficient)) ??
-    coefficients.find((item) => hasNumber(item.coefficient)) ??
-    null
-  );
-}
-
-function significantCoefficients(coefficients: CoefficientResult[]): CoefficientResult[] {
-  return coefficients
-    .filter((item) => !isIntercept(item.variable) && hasNumber(item.p_value) && item.p_value <= 0.05)
-    .sort((left, right) => (left.p_value ?? 1) - (right.p_value ?? 1))
-    .slice(0, 3);
-}
-
-function resultBoundary(model: string | undefined): string {
-  const normalized = (model ?? "").toLowerCase();
-  if (normalized.includes("panel") || normalized.includes("fixed")) {
-    return "固定效应更适合看组内变化，但仍要说明识别假设、遗漏变量和反向因果。";
-  }
-  if (normalized.includes("logit")) {
-    return "Logit 系数先看方向和显著性，概率变化建议再算边际效应。";
-  }
-  if (normalized.includes("ols")) {
-    return "OLS 描述的是条件相关关系，能否上升到因果结论要看识别设计。";
-  }
-  return "当前结果适合作为第一版判断，正式写作前还需要补充稳健性和诊断检查。";
-}
-
-function firstExistingColumn(profile: DataProfile, names: string[]): string | null {
-  const available = new Set(profile.columns.map((column) => column.name));
-  return names.find((name) => available.has(name)) ?? null;
-}
-
-function fallbackOutcome(profile: DataProfile): string {
-  return (
-    firstExistingColumn(profile, ["创新指数", "收入", "就业率", "gdp", "得分"]) ??
-    profile.columns.find((column) => column.kind === "数值")?.name ??
-    SAMPLE_SCENARIO.dependentVariable
-  );
-}
-
-function fallbackCoreVariables(profile: DataProfile, outcome: string): string[] {
-  const preferred = [
-    "数字经济发展指数",
-    "宽带接入率",
-    "财政科技支出",
-    "人力资本",
-    "产业结构升级",
-    "人口密度",
-    "智慧城市试点",
-  ];
-  const picked = preferred.filter((name) => profile.columns.some((column) => column.name === name && name !== outcome));
-  if (picked.length) return picked;
-
-  return profile.columns
-    .filter((column) => column.name !== outcome && (column.kind === "数值" || column.kind === "二元/布尔"))
-    .map((column) => column.name)
-    .slice(0, 5);
-}
-
-function questionCandidates(profile: DataProfile, outcome: string, coreVariables: string[]): string[] {
-  const hasCityDemo = Boolean(firstExistingColumn(profile, ["数字经济发展指数"])) && outcome === "创新指数";
-  if (hasCityDemo) {
-    return [
-      "数字经济发展是否会提升城市创新水平？",
-      "智慧城市试点后，城市创新指数是否出现更快增长？",
-      "数字基础设施、财政科技支出和人力资本中，哪类因素更能解释城市创新差异？",
-    ];
-  }
-
-  const core = coreVariables[0] ?? "核心解释变量";
-  return [
-    `${core} 与 ${outcome} 是否存在稳定关系？`,
-    `在加入控制变量后，${core} 对 ${outcome} 的关系是否仍然明显？`,
-    `不同个体或时期之间，${outcome} 的变化是否具有结构性差异？`,
-  ];
-}
-
-function structureSummary(profile: DataProfile, entityColumn: string | null, timeColumn: string | null): string {
-  const panel = profile.diagnostics?.panel_hint;
-  if (panel) {
-    return `识别到 ${panel.entity_column} × ${panel.time_column} 面板结构：${panel.units} 个个体、${panel.periods} 期，${panel.is_balanced ? "平衡面板" : `缺 ${panel.missing_cells} 个观测格`}。`;
-  }
-  if (entityColumn && timeColumn) {
-    return `已配置 ${entityColumn} × ${timeColumn} 面板结构，可进一步确认是否加入个体和时间固定效应。`;
-  }
-  return `当前数据包含 ${profile.rows} 行、${profile.columns_count} 个字段，适合先做变量识别和数据质量核查。`;
-}
-
-function modelFromPath(modelType: string, recommendation: ModelRecommendation | null, entityColumn: string | null, timeColumn: string | null): string {
-  if (recommendation?.model) return recommendation.model;
-  if (entityColumn && timeColumn) return "Panel Fixed Effects";
-  return modelType || "OLS";
-}
-
-function assumptionsForModel(model: string): string[] {
-  if (model === "Panel Fixed Effects") {
-    return ["个体固定效应能够吸收不随时间变化的城市特征", "年份冲击需要通过时间固定效应或年份变量控制", "核心解释变量仍需满足严格外生性假设"];
-  }
-  if (model === "DID") {
-    return ["处理组和对照组在政策前具有可比趋势", "政策实施时间和处理状态定义清楚", "需要检查是否存在提前反应或其他同期政策冲击"];
-  }
-  if (model === "Logit") {
-    return ["被解释变量应为 0/1 结果", "需要关注类别不平衡和边际效应解释", "线性概率模型可作为可解释性对照"];
-  }
-  if (model === "IV-2SLS") {
-    return ["工具变量要与内生解释变量相关", "工具变量不能直接影响结果变量", "需要报告弱工具变量检验"];
-  }
-  return ["解释变量与误差项外生", "函数形式设定合理", "建议使用稳健标准误并检查多重共线性"];
-}
-
-function risksFromProfile(profile: DataProfile, model: string): string[] {
-  const warnings = profile.diagnostics?.modeling_warnings.map((item) => `${item.name}：${item.reason}`) ?? [];
-  const risks = warnings.slice(0, 3);
-
-  if (model === "Panel Fixed Effects") {
-    risks.push("面板固定效应可以降低遗漏的时间不变因素影响，但不能自动解决反向因果。");
-  } else {
-    risks.push("当前路径首先支持相关性分析，若要做因果解释，需要补充识别策略。");
-  }
-
-  if (profile.diagnostics?.outlier_columns.length) {
-    risks.push("部分数值字段存在 IQR 异常值，建模前需要确认是否截尾或保留。");
-  }
-  return risks;
-}
-
-function nextStepsForPath(model: string): string[] {
-  if (model === "Panel Fixed Effects") {
-    return ["确认城市和年份固定效应设定", "准备聚类稳健标准误", "比较加入/不加入控制变量时核心系数是否稳定"];
-  }
-  if (model === "DID") {
-    return ["画出政策前趋势", "确认处理组和对照组定义", "设计安慰剂检验或事件研究图"];
-  }
-  return ["确认 Y 和核心 X", "检查缺失值和异常值处理", "准备稳健性检验和替代变量设定"];
-}
-
-function buildResearchPath({
-  profile,
-  question,
-  dependentVariable,
-  independentVariables,
-  entityColumn,
-  timeColumn,
-  modelType,
-  recommendation,
-}: {
-  profile: DataProfile | null;
-  question: string;
-  dependentVariable: string;
-  independentVariables: string;
-  entityColumn: string;
-  timeColumn: string;
-  modelType: string;
-  recommendation: ModelRecommendation | null;
-}): ResearchPath | null {
-  if (!profile) return null;
-
-  const panel = profile.diagnostics?.panel_hint;
-  const entity = entityColumn.trim() || panel?.entity_column || null;
-  const time = timeColumn.trim() || panel?.time_column || null;
-  const outcome = dependentVariable.trim() || fallbackOutcome(profile);
-  const coreVariables = splitList(independentVariables).length ? splitList(independentVariables) : fallbackCoreVariables(profile, outcome);
-  const model = modelFromPath(modelType, recommendation, entity, time);
-
-  return {
-    question: question.trim() || "尚未填写研究问题",
-    questionCandidates: questionCandidates(profile, outcome, coreVariables),
-    structure: structureSummary(profile, entity, time),
-    outcome,
-    coreVariables: coreVariables.slice(0, 3),
-    controls: coreVariables.slice(3, 8),
-    model,
-    assumptions: assumptionsForModel(model),
-    risks: risksFromProfile(profile, model),
-    nextSteps: nextStepsForPath(model),
-  };
-}
-
-function buildCollaborationCheckpoints({
-  profile,
-  path,
-  question,
-  dependentVariable,
-  independentVariables,
-  recommendation,
-}: {
-  profile: DataProfile | null;
-  path: ResearchPath | null;
-  question: string;
-  dependentVariable: string;
-  independentVariables: string;
-  recommendation: ModelRecommendation | null;
-}): CollaborationCheckpoint[] {
-  const checkpoints: CollaborationCheckpoint[] = [];
-  const hasQuestion = Boolean(question.trim());
-  const hasVariables = Boolean(dependentVariable.trim() && independentVariables.trim());
-
-  checkpoints.push({
-    id: "question",
-    target: "question",
-    title: "研究问题",
-    detail: hasQuestion ? question.trim() : "先把问题写成「X 是否影响 Y」的形式。",
-    badge: hasQuestion ? "待确认" : "待填写"
-  });
-
-  checkpoints.push({
-    id: "data",
-    target: "data",
-    title: "数据结构",
-    detail: path?.structure ?? "先加载数据并生成字段画像。",
-    badge: profile ? "已画像" : "待画像"
-  });
-
-  checkpoints.push({
-    id: "variables",
-    target: "variables",
-    title: "变量设定",
-    detail: hasVariables
-      ? `Y：${dependentVariable.trim()}；X：${splitList(independentVariables).slice(0, 4).join(", ")}`
-      : "先确认被解释变量和核心解释变量。",
-    badge: hasVariables ? "待确认" : "待补全"
-  });
-
-  checkpoints.push({
-    id: "recommendation",
-    target: "recommendation",
-    title: "识别策略",
-    detail: recommendation?.reason ?? (path ? `当前倾向：${modelLabel(path.model)}` : "生成模型推荐后再确认识别策略。"),
-    badge: recommendation ? modelLabel(recommendation.model) : "待推荐"
-  });
-
-  checkpoints.push({
-    id: "risk",
-    target: "risk",
-    title: "风险边界",
-    detail: path?.risks[0] ?? "确认缺失、异常值、内生性和因果解释边界。",
-    badge: "需确认"
-  });
-
-  return checkpoints;
-}
-
-function buildReportNotes({
-  profile,
-  path,
-  recommendation,
-  inferenceReasoning
-}: {
-  profile: DataProfile | null;
-  path: ResearchPath | null;
-  recommendation: ModelRecommendation | null;
-  inferenceReasoning?: string | null;
-}): string {
-  const lines: string[] = [];
-
-  if (profile?.diagnostics) {
-    const diagnostics = profile.diagnostics;
-    const panel = diagnostics.panel_hint;
-    lines.push(`- 数据概览：${profile.rows} 行、${profile.columns_count} 列，总缺失率 ${formatPercent(diagnostics.missing_rate)}，重复行 ${diagnostics.duplicate_rows} 行。`);
-
-    if (panel) {
-      lines.push(`- 结构判断：数据接近 ${panel.entity_column} × ${panel.time_column} 的${panel.is_balanced ? "平衡" : "非平衡"}面板。`);
-    }
-
-    if (diagnostics.relationship_hints?.length) {
-      const hints = diagnostics.relationship_hints.slice(0, 3).map((item) => (
-        `${item.left} 与 ${item.right} ${item.direction}(${item.method}=${item.score.toFixed(3)})`
-      ));
-      lines.push(`- 关系线索：${hints.join("；")}。这些线索用于提出问题，不直接代表因果结论。`);
-    }
-  }
-
-  if (path) {
-    lines.push(`- 研究路径：当前主线为"${path.question}"，建议下一步关注：${path.nextSteps.slice(0, 3).join("；")}。`);
-    if (path.risks.length) {
-      lines.push(`- 风险边界：${path.risks.slice(0, 3).join("；")}。`);
-    }
-  }
-
-  if (recommendation) {
-    lines.push(`- 模型推荐：${modelLabel(recommendation.model)}。${recommendation.reason}`);
-  }
-
-  if (inferenceReasoning?.trim()) {
-    lines.push(`- 变量识别：${inferenceReasoning.trim()}`);
-  }
-
-  return lines.join("\n");
-}
-
-function buildDataSummary(profile: DataProfile | null): string | null {
-  if (!profile?.diagnostics) return null;
-
-  const diagnostics = profile.diagnostics;
-  const parts = [
-    `${profile.rows} 行`,
-    `${profile.columns_count} 列`,
-    `缺失率 ${formatPercent(diagnostics.missing_rate)}`,
-    `重复行 ${diagnostics.duplicate_rows}`
-  ];
-
-  if (diagnostics.panel_hint) {
-    const panel = diagnostics.panel_hint;
-    parts.push(`${panel.entity_column} × ${panel.time_column}，${panel.is_balanced ? "平衡面板" : `缺 ${panel.missing_cells} 个观测格`}`);
-  }
-
-  return parts.join("；");
-}
-
-function buildChatContext({
-  columns,
-  profile,
-  path,
-  recommendation,
-  modelType,
-  runResult,
-  dependentVariable,
-  independentVariables,
-  entityColumn,
-  timeColumn,
-}: {
-  columns: string[];
-  profile: DataProfile | null;
-  path: ResearchPath | null;
-  recommendation: ModelRecommendation | null;
-  modelType: string;
-  runResult: RunModelResponse | null;
-  dependentVariable: string;
-  independentVariables: string;
-  entityColumn: string;
-  timeColumn: string;
-}): ChatContext {
-  return {
-    data_columns: columns,
-    data_summary: buildDataSummary(profile),
-    variable_settings: {
-      dependent_variable: dependentVariable.trim() || null,
-      independent_variables: splitList(independentVariables),
-      entity_column: entityColumn.trim() || null,
-      time_column: timeColumn.trim() || null,
-    },
-    relationship_hints: profile?.diagnostics?.relationship_hints?.slice(0, 5) ?? [],
-    research_path: path
-      ? {
-          question: path.question,
-          structure: path.structure,
-          model: path.model,
-          next_steps: path.nextSteps,
-          risks: path.risks,
-        }
-      : null,
-    recommended_model: recommendation?.model ?? modelType,
-    generated_code: recommendation?.generated_code ?? null,
-    model_results: runResult?.results ?? null
-  };
-}
-
-function dataFileType(fileName: string) {
-  const lower = fileName.toLowerCase();
-  if (lower.endsWith(".csv")) return "text/csv";
-  if (lower.endsWith(".xlsx")) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-  if (lower.endsWith(".xls")) return "application/vnd.ms-excel";
-  return "application/octet-stream";
-}
+type BusyKey = "profile" | "infer" | "recommend" | "run" | "chat" | "report" | "sample" | "dictionary";
 
 export default function App() {
   const [health, setHealth] = useState<"checking" | "online" | "offline">("checking");
@@ -660,6 +229,34 @@ export default function App() {
   const [treatmentColumn, setTreatmentColumn] = useState("");
   const [runningVariable, setRunningVariable] = useState("");
   const [instrumentVariable, setInstrumentVariable] = useState("");
+  const [selectionColumn, setSelectionColumn] = useState("");
+  const [policyPeriod, setPolicyPeriod] = useState("");
+  const [quantile, setQuantile] = useState("");
+  const [rddCutoff, setRddCutoff] = useState("");
+  const [rddBandwidth, setRddBandwidth] = useState("");
+  const [spatialMode, setSpatialMode] = useState<SpatialMode>("latlon");
+  const [spatialLat, setSpatialLat] = useState("");
+  const [spatialLon, setSpatialLon] = useState("");
+  const [spatialK, setSpatialK] = useState("4");
+  const [spatialEdgesJson, setSpatialEdgesJson] = useState("");
+  const [dmlLearner, setDmlLearner] = useState("lasso_cv");
+  const [dmlFolds, setDmlFolds] = useState("3");
+  const [activeCheckpointId, setActiveCheckpointId] = useState<string | null>(null);
+  const [checkpointRecords, setCheckpointRecords] = useState<CheckpointRecord[]>([]);
+  const [activeBatchId, setActiveBatchId] = useState<string | null>(null);
+  const [batchIntent, setBatchIntent] = useState<"exploratory" | "confirmatory">("exploratory");
+  const [batchSpecsText, setBatchSpecsText] = useState("");
+  const [batchNotice, setBatchNotice] = useState<string | null>(null);
+  const [batchCompare, setBatchCompare] = useState<Record<string, unknown> | null>(null);
+  const [modelGuide, setModelGuide] = useState<ModelGuideResponse | null>(null);
+  const [catalogSummary, setCatalogSummary] = useState<string | null>(null);
+  const [caseMatch, setCaseMatch] = useState<CaseMatchResponse | null>(null);
+  const [ivSkillMarkdown, setIvSkillMarkdown] = useState<string | null>(null);
+  const [designSkillMarkdown, setDesignSkillMarkdown] = useState<string | null>(null);
+  const [rddScanNotice, setRddScanNotice] = useState<string | null>(null);
+  const [rddCandidates, setRddCandidates] = useState<Array<Record<string, unknown>>>([]);
+  const [aiSuggested, setAiSuggested] = useState<Record<string, boolean>>({});
+  const [autofillHints, setAutofillHints] = useState<string[]>([]);
   const [inference, setInference] = useState<InferVariablesResponse | null>(null);
   const [recommendation, setRecommendation] = useState<ModelRecommendation | null>(null);
   const [recommendationNotice, setRecommendationNotice] = useState<string | null>(null);
@@ -921,6 +518,25 @@ export default function App() {
   }, [dependentVariable, entityColumn, independentVariables, instrumentVariable, profile, question, recommendation?.model, runningVariable, timeColumn, treatmentColumn]);
 
   useEffect(() => {
+    let cancelled = false;
+    void Promise.all([fetchModelGuide(modelType), fetchModelCatalog()])
+      .then(([guide, catalog]) => {
+        if (cancelled) return;
+        setModelGuide(guide.status === "ok" ? guide : null);
+        setCatalogSummary(`模型目录：${catalog.executed_count} 个可估计 · ${catalog.planned_count} 个规划中`);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setModelGuide(null);
+          setCatalogSummary(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [modelType]);
+
+  useEffect(() => {
     const fitToWindow = () => {
       setRailWidths((current) => fitRailWidths(current, workspaceRailSpace()));
     };
@@ -1043,7 +659,7 @@ export default function App() {
     });
   }, []);
 
-  function setVariablesFromInference(next: InferVariablesResponse) {
+  function setVariablesFromInference(next: InferVariablesResponse, options?: { fromAi?: boolean }) {
     setInference(next);
     setDependentVariable(next.dependent_variable ?? "");
     setIndependentVariables(next.independent_variables.join(", "));
@@ -1052,6 +668,29 @@ export default function App() {
     setTreatmentColumn(next.treatment_column ?? "");
     setRunningVariable(next.running_variable ?? "");
     setInstrumentVariable(next.instrument_variable ?? "");
+    if (next.selection_column) setSelectionColumn(next.selection_column);
+    if (next.policy_period != null && Number.isFinite(next.policy_period)) {
+      setPolicyPeriod(String(next.policy_period));
+    }
+    if (next.quantile != null && Number.isFinite(next.quantile)) setQuantile(String(next.quantile));
+    if (next.cutoff != null && Number.isFinite(next.cutoff)) setRddCutoff(String(next.cutoff));
+    if (next.bandwidth != null && Number.isFinite(next.bandwidth)) setRddBandwidth(String(next.bandwidth));
+    if (options?.fromAi) {
+      setAiSuggested({
+        dependent: Boolean(next.dependent_variable),
+        independent: next.independent_variables.length > 0,
+        entity: Boolean(next.entity_column),
+        time: Boolean(next.time_column),
+        treatment: Boolean(next.treatment_column),
+        running: Boolean(next.running_variable),
+        instrument: Boolean(next.instrument_variable),
+        selection: Boolean(next.selection_column),
+        policyPeriod: next.policy_period != null,
+        quantile: next.quantile != null,
+        cutoff: next.cutoff != null,
+        bandwidth: next.bandwidth != null
+      });
+    }
   }
 
   function requireResearchQuestion() {
@@ -1063,7 +702,22 @@ export default function App() {
     return text;
   }
 
+  function spatialWeights() {
+    return buildSpatialWeights({
+      mode: spatialMode,
+      lat: spatialLat,
+      lon: spatialLon,
+      k: spatialK,
+      edgesJson: spatialEdgesJson
+    });
+  }
+
   function buildRequest(researchQuestion: string): ModelRequest {
+    const policyValue = policyPeriod.trim() === "" ? null : Number(policyPeriod);
+    const quantileValue = quantile.trim() === "" ? null : Number(quantile);
+    const cutoffValue = rddCutoff.trim() === "" ? null : Number(rddCutoff);
+    const bandwidthValue = rddBandwidth.trim() === "" ? null : Number(rddBandwidth);
+    const foldValue = dmlFolds.trim() === "" ? null : Number(dmlFolds);
     return {
       research_question: researchQuestion,
       columns,
@@ -1074,8 +728,389 @@ export default function App() {
       treatment_column: treatmentColumn.trim() || null,
       running_variable: runningVariable.trim() || null,
       instrument_variable: instrumentVariable.trim() || null,
+      selection_column: selectionColumn.trim() || null,
+      policy_period: policyValue != null && Number.isFinite(policyValue) ? policyValue : null,
+      quantile: quantileValue != null && Number.isFinite(quantileValue) ? quantileValue : null,
+      cutoff: cutoffValue != null && Number.isFinite(cutoffValue) ? cutoffValue : null,
+      bandwidth: bandwidthValue != null && Number.isFinite(bandwidthValue) ? bandwidthValue : null,
+      spatial_weights: spatialWeights(),
+      doubleml_learner: dmlLearner.trim() || null,
+      doubleml_n_folds: foldValue != null && Number.isFinite(foldValue) ? foldValue : null,
       llm_config: llmConfig
     };
+  }
+
+  async function loadCheckpointList(datasetId: string) {
+    try {
+      const items = await listCheckpoints(datasetId);
+      setCheckpointRecords(items);
+    } catch {
+      setCheckpointRecords([]);
+    }
+  }
+
+  async function ensureCheckpoint(researchQuestion: string): Promise<string | null> {
+    const identityNow = await ensureIdentity();
+    if (!identityNow) return null;
+    if (activeCheckpointId) {
+      try {
+        await getCheckpoint(identityNow.dataset_id, activeCheckpointId);
+        return activeCheckpointId;
+      } catch {
+        setActiveCheckpointId(null);
+      }
+    }
+    const checkpoint = await createCheckpoint({
+      project_id: identityNow.dataset_id,
+      dataset_id: identityNow.dataset_id,
+      dataset_hash: identityNow.dataset_hash,
+      dictionary_version: dictionary?.version,
+      dictionary_snapshot: dictionary,
+      research_question: researchQuestion,
+      model_defaults: {
+        model: modelType,
+        dependent: dependentVariable.trim(),
+        independent: splitList(independentVariables),
+        entity: entityColumn.trim() || null,
+        time: timeColumn.trim() || null,
+        treatment: treatmentColumn.trim() || null,
+        running: runningVariable.trim() || null,
+        instrument: instrumentVariable.trim() || null,
+        selection: selectionColumn.trim() || null,
+        policy_period: policyPeriod.trim() === "" ? null : Number(policyPeriod),
+        quantile: quantile.trim() === "" ? null : Number(quantile),
+        cutoff: rddCutoff.trim() === "" ? null : Number(rddCutoff),
+        bandwidth: rddBandwidth.trim() === "" ? null : Number(rddBandwidth)
+      }
+    });
+    setActiveCheckpointId(checkpoint.checkpoint_id);
+    setCheckpointRecords((current) => [
+      ...current.filter((item) => item.checkpoint_id !== checkpoint.checkpoint_id),
+      checkpoint
+    ]);
+    return checkpoint.checkpoint_id;
+  }
+
+  async function restoreFreezeCheckpoint(checkpointId: string) {
+    const identityNow = await ensureIdentity();
+    if (!identityNow) {
+      setStatus("请先选择数据文件。");
+      return;
+    }
+    try {
+      const checkpoint = await getCheckpoint(identityNow.dataset_id, checkpointId);
+      setActiveCheckpointId(checkpoint.checkpoint_id);
+      if (checkpoint.research_question?.trim()) setQuestion(checkpoint.research_question);
+      if (checkpoint.dictionary_snapshot) {
+        setDictionary(checkpoint.dictionary_snapshot);
+        writeCachedDictionary(checkpoint.dictionary_snapshot);
+      }
+      const defaults = checkpoint.model_defaults ?? {};
+      if (defaults.model) setModelType(String(defaults.model));
+      if (defaults.dependent) setDependentVariable(String(defaults.dependent));
+      if (Array.isArray(defaults.independent)) {
+        setIndependentVariables((defaults.independent as string[]).join(", "));
+      }
+      if (defaults.entity) setEntityColumn(String(defaults.entity));
+      if (defaults.time) setTimeColumn(String(defaults.time));
+      if (defaults.treatment) setTreatmentColumn(String(defaults.treatment));
+      if (defaults.running) setRunningVariable(String(defaults.running));
+      if (defaults.instrument) setInstrumentVariable(String(defaults.instrument));
+      if (defaults.selection) setSelectionColumn(String(defaults.selection));
+      if (defaults.policy_period != null) setPolicyPeriod(String(defaults.policy_period));
+      if (defaults.quantile != null) setQuantile(String(defaults.quantile));
+      if (defaults.cutoff != null) setRddCutoff(String(defaults.cutoff));
+      if (defaults.bandwidth != null) setRddBandwidth(String(defaults.bandwidth));
+      setViewingVersionId(null);
+      setActiveStep(2);
+      setStatus(`已恢复冻结点 ${checkpointId} 的工作区（字典与变量默认值）。`);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "恢复冻结点失败。");
+    }
+  }
+
+  function syncBatchSpecsTemplate() {
+    const specs = defaultBatchSpecs({
+      modelType,
+      dependentVariable,
+      independentVariables,
+      entityColumn,
+      timeColumn,
+      treatmentColumn,
+      runningVariable,
+      instrumentVariable,
+      spatialWeights: spatialWeights(),
+      dmlLearner,
+      dmlFolds,
+      quantile,
+      bandwidth: rddBandwidth
+    });
+    setBatchSpecsText(JSON.stringify(specs, null, 2));
+  }
+
+  async function runBatchExplore() {
+    if (!file) {
+      setBatchNotice("请先选择数据文件。");
+      return;
+    }
+    const researchQuestion = requireResearchQuestion();
+    if (!researchQuestion) return;
+    const specs = parseBatchSpecs(batchSpecsText);
+    if (!specs?.length) {
+      setBatchNotice("批设定 JSON 无效或为空。");
+      return;
+    }
+    setBusy("run");
+    setBatchNotice(null);
+    try {
+      const checkpointId = await ensureCheckpoint(researchQuestion);
+      if (!checkpointId) {
+        setBatchNotice("无法创建冻结点。");
+        return;
+      }
+      const batch = await submitBatch({ file, checkpoint_id: checkpointId, intent: batchIntent, specs });
+      const batchId = String(batch.batch_id ?? "");
+      setActiveBatchId(batchId || null);
+      const n = Number(batch.spec_count || specs.length);
+      setBatchNotice(
+        `本批 ${n} 个设定、预期假阳性约 ${Number(batch.expected_false_positives ?? 0.05 * n).toFixed(2)}（intent=${batchIntent}）。状态：${String(batch.status)}；batch=${batchId || "—"}`
+      );
+      if (identity) await loadRuns(identity.dataset_id);
+    } catch (error) {
+      setBatchNotice(error instanceof Error ? error.message : "批运行失败。");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function compareActiveBatch() {
+    if (!activeBatchId) {
+      setBatchNotice("还没有可对比的批运行。");
+      return;
+    }
+    try {
+      const compared = await compareBatch(activeBatchId, identity?.dataset_id);
+      setBatchCompare(compared);
+      setBatchNotice("批对比表已更新。");
+    } catch (error) {
+      setBatchNotice(error instanceof Error ? error.message : "批对比失败。");
+    }
+  }
+
+  async function exportActiveBatch() {
+    if (!activeBatchId) {
+      setBatchNotice("还没有可导出的批运行。");
+      return;
+    }
+    try {
+      const exported = await exportBatch(activeBatchId, identity?.dataset_id);
+      const anchor = document.createElement("a");
+      anchor.href = URL.createObjectURL(
+        new Blob([JSON.stringify(exported, null, 2)], { type: "application/json" })
+      );
+      anchor.download = `${activeBatchId}.json`;
+      anchor.click();
+      anchor.remove();
+      setBatchNotice("批结果已导出 JSON。");
+    } catch (error) {
+      setBatchNotice(error instanceof Error ? error.message : "批导出失败。");
+    }
+  }
+
+  async function rerunActiveCheckpoint() {
+    if (!file) {
+      setBatchNotice("请先选择数据文件。");
+      return;
+    }
+    if (!activeCheckpointId) {
+      setBatchNotice("请先运行模型或批跑以创建冻结点。");
+      return;
+    }
+    const specs = parseBatchSpecs(batchSpecsText);
+    if (!specs?.length) {
+      setBatchNotice("批设定 JSON 无效或为空。");
+      return;
+    }
+    setBusy("run");
+    try {
+      const batch = await rerunCheckpoint({
+        checkpoint_id: activeCheckpointId,
+        file,
+        intent: batchIntent,
+        specs
+      });
+      const batchId = String(batch.batch_id ?? "");
+      setActiveBatchId(batchId || null);
+      setBatchNotice(`已从冻结点 ${activeCheckpointId} 重跑批；batch=${batchId || "—"}`);
+      if (identity) await loadRuns(identity.dataset_id);
+    } catch (error) {
+      setBatchNotice(error instanceof Error ? error.message : "冻结点重跑失败。");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function refreshCaseMatch() {
+    const researchQuestion = question.trim();
+    if (!researchQuestion || columns.length === 0) return;
+    try {
+      const matched = await matchCases({
+        research_question: researchQuestion,
+        columns,
+        model_id: modelType,
+        structure_hints: {
+          entity_column: entityColumn.trim() || null,
+          time_column: timeColumn.trim() || null,
+          treatment_column: treatmentColumn.trim() || null
+        }
+      });
+      setCaseMatch(matched);
+    } catch (error) {
+      setCaseMatch({ status: "error", matches: [], message: error instanceof Error ? error.message : "案例匹配失败。" });
+    }
+  }
+
+  function applyCaseMapping(payload?: unknown) {
+    const mapping = mergeSuggestedMapping(
+      caseMatch,
+      typeof payload === "string" ? payload : undefined
+    );
+    const applied = applyCaseMappingPayload(
+      (payload as Record<string, unknown> | null) ?? mapping,
+      {
+        setDependentVariable,
+        setIndependentVariables,
+        setEntityColumn,
+        setTimeColumn,
+        setTreatmentColumn,
+        setRunningVariable,
+        setInstrumentVariable,
+        setSelectionColumn,
+        setModelType
+      }
+    );
+    if (applied) setStatus("已套用案例映射（仅变量角色，非真实估计结果）。");
+  }
+
+  async function scanRdd() {
+    if (!file || !dependentVariable.trim()) {
+      setRddScanNotice("请先填写被解释变量并选择数据。");
+      return;
+    }
+    setRddScanNotice(null);
+    setBusy("run");
+    try {
+      const bandwidth = rddBandwidth.trim() === "" ? null : Number(rddBandwidth);
+      const scanCols = runningVariable.trim()
+        ? [runningVariable.trim(), ...columns.filter((name) => name !== runningVariable.trim())]
+        : columns;
+      const result = await scanRddCandidates(
+        file,
+        dependentVariable.trim(),
+        scanCols.slice(0, 20),
+        0.05,
+        20,
+        bandwidth != null && Number.isFinite(bandwidth) ? bandwidth : null
+      );
+      const candidates = result.candidates ?? [];
+      setRddCandidates(candidates);
+      if (candidates.length > 0) {
+        const best = candidates[0];
+        if (best.running) setRunningVariable(String(best.running));
+        if (best.cutoff != null) setRddCutoff(String(best.cutoff));
+        if (best.bandwidth != null) setRddBandwidth(String(best.bandwidth));
+        setRddScanNotice(`已选定候选：${String(best.running ?? "—")} @ cutoff ${String(best.cutoff ?? "—")}`);
+      } else {
+        setRddScanNotice(result.message || "未发现候选断点。");
+      }
+    } catch (error) {
+      setRddScanNotice(error instanceof Error ? error.message : "断点扫描失败。");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function runIvSkill() {
+    const researchQuestion = requireResearchQuestion();
+    if (!researchQuestion) return;
+    setBusy("chat");
+    try {
+      const result = await identifyIvSkill({
+        research_question: researchQuestion,
+        candidate_variables: columns,
+        context: caseMatch?.llm_context ?? undefined
+      });
+      setIvSkillMarkdown(result.markdown || null);
+    } catch (error) {
+      setIvSkillMarkdown(error instanceof Error ? error.message : "IV skill 失败。");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function runDesignSkill() {
+    const researchQuestion = requireResearchQuestion();
+    if (!researchQuestion) return;
+    setBusy("chat");
+    try {
+      const runner =
+        modelType === "RDD" || modelType === "Fuzzy RDD"
+          ? identifyRddSkill
+          : identifyDidSkill;
+      const result = await runner({
+        research_question: researchQuestion,
+        candidate_variables: columns,
+        context: caseMatch?.llm_context ?? undefined
+      });
+      setDesignSkillMarkdown(result.markdown ?? null);
+    } catch (error) {
+      setDesignSkillMarkdown(error instanceof Error ? error.message : "识别 skill 失败。");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function runAutofill() {
+    const researchQuestion = requireResearchQuestion();
+    if (!researchQuestion || !requireColumns()) return;
+    setBusy("infer");
+    setAutofillHints([]);
+    try {
+      const matched = await matchCases({
+        research_question: researchQuestion,
+        columns,
+        model_id: modelType
+      });
+      setCaseMatch(matched);
+      const next = await inferVariables({
+        research_question: researchQuestion,
+        columns: inferenceColumns(),
+        model_id: modelType,
+        merge_case_match: Boolean(matched.matches?.length),
+        llm_config: llmConfig
+      });
+      setVariablesFromInference(next, { fromAi: true });
+      if (file && dependentVariable.trim() && (modelType === "RDD" || modelType === "Fuzzy RDD")) {
+        try {
+          const scan = await scanRddCandidates(file, dependentVariable.trim(), columns, 0.05, 20);
+          if (scan.candidates?.length) {
+            const best = scan.candidates[0];
+            if (best.running) setRunningVariable(String(best.running));
+            if (best.cutoff != null) setRddCutoff(String(best.cutoff));
+            if (best.bandwidth != null) setRddBandwidth(String(best.bandwidth));
+            setAutofillHints((current) => [...current, "已附带 RDD 断点扫描建议。"]);
+          }
+        } catch {
+          // 自动填表失败时保持用户已填内容
+        }
+      }
+      if (next.hints?.length) setAutofillHints((current) => [...current, ...next.hints!]);
+      setStatus("已根据问题与案例映射自动填表，请核对。");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "自动填表失败。");
+    } finally {
+      setBusy(null);
+    }
   }
 
   function updateModelSetting<K extends keyof ModelSettings>(key: K, value: ModelSettings[K]) {
@@ -1160,6 +1195,28 @@ export default function App() {
     setTreatmentColumn("");
     setRunningVariable("");
     setInstrumentVariable("");
+    setSelectionColumn("");
+    setPolicyPeriod("");
+    setQuantile("");
+    setRddCutoff("");
+    setRddBandwidth("");
+    setSpatialLat("");
+    setSpatialLon("");
+    setSpatialEdgesJson("");
+    setActiveCheckpointId(null);
+    setCheckpointRecords([]);
+    setActiveBatchId(null);
+    setBatchNotice(null);
+    setBatchCompare(null);
+    setBatchSpecsText("");
+    setModelGuide(null);
+    setCaseMatch(null);
+    setIvSkillMarkdown(null);
+    setDesignSkillMarkdown(null);
+    setRddCandidates([]);
+    setRddScanNotice(null);
+    setAiSuggested({});
+    setAutofillHints([]);
     setInference(null);
     setRecommendation(null);
     setRecommendationNotice(null);
@@ -1521,6 +1578,7 @@ export default function App() {
       const nextIdentity = await datasetIdentity(nextFile);
       setIdentity(nextIdentity);
       void loadRuns(nextIdentity.dataset_id);
+      void loadCheckpointList(nextIdentity.dataset_id);
       const cached = readCachedDictionary(nextIdentity.dataset_id, nextIdentity.dataset_hash);
       setDictionary(cached);
       setDictionaryNotice(null);
@@ -1659,7 +1717,9 @@ export default function App() {
         diagnostics: profile
           ? { rows: profile.rows, columns_count: profile.columns_count }
           : null,
-        ai_explanation: null
+        ai_explanation: null,
+        checkpoint_id: activeCheckpointId,
+        batch_id: activeBatchId
       });
       setRuns((current) => [...current, record]);
       setActiveVersionId(record.version_id);
@@ -1742,6 +1802,7 @@ export default function App() {
       const next = await recommendModel(buildRequest(researchQuestion));
       setRecommendation(next);
       setModelType(next.model);
+      void refreshCaseMatch();
       setStatus("模型推荐已生成。");
     } catch (error) {
       const message = error instanceof Error ? error.message : "模型推荐失败。";
@@ -1769,6 +1830,11 @@ export default function App() {
     setBusy("run");
     setRunNotice(null);
     try {
+      const checkpointId = await ensureCheckpoint(researchQuestion);
+      if (!checkpointId) {
+        setRunNotice("无法创建跑前冻结点。");
+        return;
+      }
       const next = await runModel(file, buildRequest(researchQuestion), modelType);
       setRunResult(next);
       setViewingVersionId(null);
@@ -1951,6 +2017,24 @@ export default function App() {
         case "set_instrument":
           setInstrumentVariable(valueAsText(action.value));
           break;
+        case "set_selection":
+          setSelectionColumn(valueAsText(action.value));
+          break;
+        case "set_policy_period":
+          setPolicyPeriod(valueAsText(action.value));
+          break;
+        case "set_quantile":
+          setQuantile(valueAsText(action.value));
+          break;
+        case "set_cutoff":
+          setRddCutoff(valueAsText(action.value));
+          break;
+        case "set_bandwidth":
+          setRddBandwidth(valueAsText(action.value));
+          break;
+        case "match_cases":
+          await refreshCaseMatch();
+          break;
         case "set_model": {
           const nextModel = valueAsText(action.value);
           if (MODEL_OPTIONS.some((item) => item.value === nextModel)) {
@@ -2017,6 +2101,17 @@ export default function App() {
       independentVariables,
       entityColumn,
       timeColumn,
+      matchedCases: caseMatch?.matches ?? [],
+      researchQuestion: question,
+      projectMemory: buildProjectMemory({
+        dictionary,
+        runs,
+        activeVersionId,
+        activeCheckpointId,
+        activeBatchId,
+        runResult
+      }),
+      missingChecks: clientMissingChecks(recommendation, runResult)
     });
     const visibleHistory = [...chatHistory, { role: "user" as const, content: message }];
     const sessionId = currentChat.id;
@@ -2083,12 +2178,34 @@ export default function App() {
     if (message) setStatus(message);
   }
 
+  async function exportReportWord() {
+    const researchQuestion = requireResearchQuestion();
+    if (!researchQuestion) return;
+    const notes = buildReportNotes({
+      profile,
+      path: researchPath,
+      recommendation,
+      inferenceReasoning: inference?.reasoning
+    });
+    const message = await saveReportDocx(researchQuestion, () =>
+      exportReportDocx({
+        research_question: researchQuestion,
+        model_type: modelType,
+        model_results: runResult?.results ?? null,
+        inference_notes: notes,
+        diagnostics: runResult?.diagnostics ?? null,
+        warnings: runResult?.warnings ?? []
+      })
+    );
+    if (message) setStatus(message);
+  }
+
   return (
     <main className="shell">
       <header className="topbar">
         <div className="topbar-left">
           <div>
-            <p className="eyebrow">计量建模小计</p>
+            <p className="eyebrow">计量建模小计 · v0.10.3</p>
             <h1>研究工作台</h1>
           </div>
         </div>
@@ -2176,6 +2293,10 @@ export default function App() {
                 <button className="secondary" type="button" onClick={exportReportPdf} disabled={!report.trim()}>
                   <Download size={16} />
                   <span>导出 PDF</span>
+                </button>
+                <button className="secondary" type="button" onClick={() => void exportReportWord()} disabled={!report.trim() && !runResult}>
+                  <Download size={16} />
+                  <span>导出 Word</span>
                 </button>
               </div>
             </div>
@@ -2299,6 +2420,7 @@ export default function App() {
               <Panel title="版本历史" icon={<History size={17} />} style={panelStyle("left", "versions")}>
                 <ModelRunHistory
                   runs={runs}
+                  checkpoints={checkpointRecords}
                   activeVersionId={activeVersionId}
                   viewingVersionId={viewingVersionId}
                   dictionary={dictionary}
@@ -2307,6 +2429,8 @@ export default function App() {
                   onOpen={openVersion}
                   onContinue={continueFromVersion}
                   onCompare={compareVersions}
+                  onRestoreCheckpoint={(checkpointId) => void restoreFreezeCheckpoint(checkpointId)}
+                  showMinimap
                   compact
                 />
               </Panel>
@@ -2319,295 +2443,148 @@ export default function App() {
             />
 
             <section className="rail rail-main">
-              <div className="flow-overview">
-                <div className="flow-overview-head">
-                  <h2>分析流程</h2>
-                  <span className="note">
-                    {activeStep === 1 ? "下一步：确认变量" : activeStep === 2 ? "下一步：形成模型路径" : activeStep === 3 ? "下一步：解释结果" : "分析完成"}
-                  </span>
-                </div>
-                <div className="flow-step-grid">
-                  <button
-                    className={`flow-step ${activeStep === 1 ? "flow-step-active" : ""} ${profile ? "flow-step-done" : ""}`}
-                    type="button"
-                    onClick={() => showStep(1)}
-                  >
-                    <span className="flow-step-index">1</span>
-                    <div className="flow-step-copy">
-                      <span className="flow-step-title"><strong>读取数据</strong></span>
-                      <span>选择 CSV 或 Excel 后生成画像</span>
-                    </div>
-                  </button>
-                  <button
-                    className={`flow-step ${activeStep === 2 ? "flow-step-active" : ""} ${dependentVariable || independentVariables ? "flow-step-done" : ""}`}
-                    type="button"
-                    onClick={() => showStep(2)}
-                  >
-                    <span className="flow-step-index">2</span>
-                    <div className="flow-step-copy">
-                      <span className="flow-step-title"><strong>确认变量</strong></span>
-                      <span>识别或手动填写 Y / X</span>
-                    </div>
-                  </button>
-                  <button
-                    className={`flow-step ${activeStep === 3 ? "flow-step-active" : ""} ${recommendation ? "flow-step-done" : ""}`}
-                    type="button"
-                    onClick={() => showStep(3)}
-                  >
-                    <span className="flow-step-index">3</span>
-                    <div className="flow-step-copy">
-                      <span className="flow-step-title"><strong>形成模型路径</strong></span>
-                      <span>结合研究问题推荐模型</span>
-                    </div>
-                  </button>
-                  <button
-                    className={`flow-step ${activeStep === 4 ? "flow-step-active" : ""} ${runResult ? "flow-step-done" : ""}`}
-                    type="button"
-                    onClick={() => showStep(4)}
-                  >
-                    <span className="flow-step-index">4</span>
-                    <div className="flow-step-copy">
-                      <span className="flow-step-title"><strong>解释结果</strong></span>
-                      <span>查看系数、显著性和边界</span>
-                    </div>
-                  </button>
-                </div>
-              </div>
+              
+              <AnalysisFlow
+                activeStep={activeStep}
+                profile={profile}
+                dependentVariable={dependentVariable}
+                independentVariables={independentVariables}
+                recommendation={recommendation}
+                runResult={runResult}
+                onShowStep={showStep}
+                onRun={run}
+                onMakeReport={makeReport}
+                isWorking={isWorking}
+                file={file}
+              />
 
-              <div className="dynamic-panel">
-                {activeStep === 1 ? (
-                  <div className="dynamic-stack">
-                    {!modelReady ? (
-                      <div className="setup-banner">
-                        <div>
-                          <strong>还没配置自己的模型 API</strong>
-                          <span>配置后，读数据时小计会用你的模型解释每个字段；对话也能直接操作工作台。</span>
-                        </div>
-                        <button type="button" onClick={() => {
-                          setSetupMode(true);
-                          setSettingsDraft({ ...modelSettings, enabled: true });
-                          setSettingsOpen(true);
-                        }}>
-                          去配置 API
-                        </button>
-                      </div>
-                    ) : null}
-                    <Panel title="研究问题" icon={<MessageSquare size={17} />} style={panelStyle("main", "question")}>
-                      <textarea
-                        ref={questionInputRef}
-                        className="question-input"
-                        value={question}
-                        placeholder={QUESTION_PLACEHOLDER}
-                        onChange={(event) => updateQuestion(event.target.value)}
-                        rows={4}
-                      />
-                      <label>字段列表</label>
-                      <input
-                        ref={columnsInputRef}
-                        className="columns-input"
-                        value={columnsInput}
-                        placeholder={COLUMNS_PLACEHOLDER}
-                        onChange={(event) => setColumnsInput(event.target.value)}
-                      />
-                    </Panel>
-                    {profile ? (
-                      <>
-                        <Panel title="字段含义核对" icon={<Wand2 size={17} />}>
-                          <VariableDictionaryPanel
-                            columns={profile.columns}
-                            dictionary={dictionary}
-                            busy={busy === "dictionary"}
-                            notice={dictionaryNotice}
-                            onInfer={() => void inferDictionary()}
-                            onPreview={previewDictionary}
-                            onConfirm={confirmDictionary}
-                          />
-                        </Panel>
-                        <Panel title="字段画像" icon={<TableProperties size={17} />}>
-                          <RelationshipCharts
-                            file={file}
-                            profile={profile}
-                            dictionary={dictionary}
-                            outcome={dependentVariable.trim() || undefined}
-                          />
-                          <ProfileTable profile={profile} dictionary={dictionary} />
-                        </Panel>
-                      </>
-                    ) : (
-                      <div className="profile-empty-state">
-                        <TableProperties size={32} />
-                        <p>尚未生成字段画像</p>
-                        <span>{modelReady ? "选择数据文件后点击左侧「生成字段画像」，小计会自动解释每列含义" : "建议先配置 API，再生成字段画像"}</span>
-                      </div>
-                    )}
-                  </div>
-                ) : activeStep === 2 ? (
-                  <div className="dynamic-stack">
-                    <Panel title="变量配置" icon={<Wand2 size={17} />}>
-                      <div className="inline-variable-form">
-                        <div className="two-buttons">
-                          <button type="button" onClick={infer} disabled={isWorking}>
-                            <Sparkles size={16} />
-                            <span>识别变量</span>
-                          </button>
-                          <button type="button" onClick={recommend} disabled={isWorking}>
-                            <Cpu size={16} />
-                            <span>推荐模型</span>
-                          </button>
-                        </div>
-                        <label>被解释变量 Y</label>
-                        <input
-                          ref={dependentInputRef}
-                          className="dependent-input"
-                          value={dependentVariable}
-                          placeholder={DEPENDENT_VARIABLE_PLACEHOLDER}
-                          onChange={(event) => setDependentVariable(event.target.value)}
-                        />
-                        <label>解释变量 X</label>
-                        <input
-                          ref={independentInputRef}
-                          className="independent-input"
-                          value={independentVariables}
-                          placeholder={INDEPENDENT_VARIABLES_PLACEHOLDER}
-                          onChange={(event) => setIndependentVariables(event.target.value)}
-                        />
-                        <span className="note field-hint">
-                          多个 X 用英文逗号分隔；第一项当作核心解释变量，其余按控制变量解读。
-                        </span>
-                        <div className="mini-grid">
-                          <Input label="个体列" value={entityColumn} onChange={setEntityColumn} />
-                          <Input label="时间列" value={timeColumn} onChange={setTimeColumn} />
-                          <Input label="处理列" value={treatmentColumn} onChange={setTreatmentColumn} />
-                          <Input label="断点变量" value={runningVariable} onChange={setRunningVariable} />
-                          <Input label="工具变量" value={instrumentVariable} onChange={setInstrumentVariable} />
-                        </div>
-                        <VariableColumnReference profile={profile} />
-                      </div>
-                    </Panel>
-                    <p className="note">字段含义在第 1 步已由 AI 填写；这里只需确认 Y / X 角色。</p>
-                  </div>
-                ) : activeStep === 3 ? (
-                  <div className="dynamic-stack">
-                    <Panel title="模型推荐" icon={<Cpu size={17} />} style={panelStyle("main", "recommendation")}>
-                      <div className="model-command-bar">
-                        <select value={modelType} onChange={(event) => setModelType(event.target.value)}>
-                          {MODEL_OPTIONS.map((item) => (
-                            <option key={item.value} value={item.value}>{item.label}</option>
-                          ))}
-                        </select>
-                        <button type="button" onClick={recommend} disabled={isWorking}>
-                          <Sparkles size={16} />
-                          <span>推荐模型</span>
-                        </button>
-                        {recommendation && !confirmedCheckpoints.includes("recommendation") ? (
-                          <button type="button" onClick={confirmRecommendation} title="确认此模型推荐">
-                            确认 ✓
-                          </button>
-                        ) : null}
-                        <button type="button" onClick={run} disabled={isWorking}>
-                          <Play size={16} />
-                          <span>运行模型</span>
-                        </button>
-                      </div>
-                      <RecommendationView recommendation={recommendation} notice={recommendationNotice} />
-                    </Panel>
-                    {researchPath ? (
-                      <Panel title="研究路径" icon={<Sparkles size={17} />}>
-                        <ResearchPathView
-                          path={researchPath}
-                          onUseQuestion={useCandidateQuestion}
-                        />
-                        <CollaborationCheckpoints
-                          checkpoints={collaborationCheckpoints}
-                          confirmedIds={confirmedCheckpoints}
-                          onToggle={toggleCheckpoint}
-                          onFocus={focusCheckpointTarget}
-                        />
-                      </Panel>
-                    ) : null}
-                    {runResult ? (
-                      <Panel title="模型结果" icon={<Activity size={17} />}>
-                        <RunResultView
-                          result={runResult}
-                          notice={runNotice}
-                          dictionary={dictionary}
-                          explanation={explanation}
-                          explainLoading={explainLoading}
-                          onExplain={() => requestExplanation(runResult!, question.trim(), undefined, viewingVersionId ?? activeVersionId)}
-                        />
-                      </Panel>
-                    ) : null}
-                    {viewingVersionId ? (
-                      <div className="run-viewing-banner">
-                        <span>
-                          正在查看历史版本 <strong>{viewingVersionId}</strong>（只读）。模型结果与解读来自该版本，变量字典仍按当前数据。
-                        </span>
-                        <button type="button" className="secondary" onClick={() => setViewingVersionId(null)}>
-                          退出查看
-                        </button>
-                      </div>
-                    ) : null}
-                    {runs.length > 0 ? (
-                      <p className="note">完整版本历史在左侧「版本历史」，可像 git 一样回看与对比。</p>
-                    ) : null}
-                    {comparison ? (
-                      <Panel title="版本对比" icon={<ArrowRightLeft size={17} />}>
-                        <ModelRunCompare
-                          comparison={comparison}
-                          left={runs.find((item) => item.version_id === compareIds?.left) ?? null}
-                          right={runs.find((item) => item.version_id === compareIds?.right) ?? null}
-                          dictionary={dictionary}
-                        />
-                      </Panel>
-                    ) : null}
-                  </div>
-                ) : (
-                  <div className="dynamic-stack">
-                    <Panel title="报告入口" icon={<FileText size={17} />}>
-                      <div className="inline-report-panel">
-                        <div className="report-actions">
-                          <button type="button" onClick={makeReport} disabled={isWorking}>
-                            <FileText size={16} />
-                            <span>生成报告</span>
-                          </button>
-                          <button type="button" onClick={() => setShowReportPage(true)} disabled={!report.trim()} className="secondary">
-                            <ArrowRight size={16} />
-                            <span>查看报告</span>
-                          </button>
-                          <button className="secondary" type="button" onClick={exportReportMd} disabled={!report.trim()}>
-                            <Download size={16} />
-                            <span>导出 MD</span>
-                          </button>
-                          <button className="secondary" type="button" onClick={exportReportPdf} disabled={!report.trim()}>
-                            <Download size={16} />
-                            <span>导出 PDF</span>
-                          </button>
-                        </div>
-                        {report.trim() ? (
-                          <div className="report-entry">
-                            <MarkdownBody value={report} className="report report-rendered chat-markdown" />
-                            <div className="report-entry-actions" />
-                          </div>
-                        ) : (
-                          <div className="report report-empty">尚未生成报告。点击"生成报告"开始。</div>
-                        )}
-                      </div>
-                    </Panel>
-                    {runResult ? (
-                      <Panel title="模型结果" icon={<Activity size={17} />}>
-                        <RunResultView
-                          result={runResult}
-                          notice={runNotice}
-                          dictionary={dictionary}
-                          explanation={explanation}
-                          explainLoading={explainLoading}
-                          onExplain={() => requestExplanation(runResult!, question.trim(), undefined, viewingVersionId ?? activeVersionId)}
-                        />
-                      </Panel>
-                    ) : null}
-                  </div>
-                )}
-              </div>
+                            <AnalysisSteps
+                activeStep={activeStep}
+                modelReady={modelReady}
+                setSetupMode={setSetupMode}
+                setSettingsDraft={setSettingsDraft}
+                setSettingsOpen={setSettingsOpen}
+                modelSettings={modelSettings}
+                question={question}
+                updateQuestion={updateQuestion}
+                questionPlaceholder={QUESTION_PLACEHOLDER}
+                questionInputRef={questionInputRef}
+                columnsInput={columnsInput}
+                setColumnsInput={setColumnsInput}
+                columnsPlaceholder={COLUMNS_PLACEHOLDER}
+                columnsInputRef={columnsInputRef}
+                profile={profile}
+                dictionary={dictionary}
+                busy={busy}
+                dictionaryNotice={dictionaryNotice}
+                inferDictionary={inferDictionary}
+                previewDictionary={previewDictionary}
+                confirmDictionary={confirmDictionary}
+                file={file}
+                dependentVariable={dependentVariable}
+                panelStyle={panelStyle}
+                infer={infer}
+                recommend={recommend}
+                isWorking={isWorking}
+                dependentInputRef={dependentInputRef}
+                dependentVariablePlaceholder={DEPENDENT_VARIABLE_PLACEHOLDER}
+                setDependentVariable={setDependentVariable}
+                independentInputRef={independentInputRef}
+                independentVariables={independentVariables}
+                independentVariablesPlaceholder={INDEPENDENT_VARIABLES_PLACEHOLDER}
+                setIndependentVariables={setIndependentVariables}
+                entityColumn={entityColumn}
+                setEntityColumn={setEntityColumn}
+                timeColumn={timeColumn}
+                setTimeColumn={setTimeColumn}
+                treatmentColumn={treatmentColumn}
+                setTreatmentColumn={setTreatmentColumn}
+                runningVariable={runningVariable}
+                setRunningVariable={setRunningVariable}
+                instrumentVariable={instrumentVariable}
+                setInstrumentVariable={setInstrumentVariable}
+                selectionColumn={selectionColumn}
+                setSelectionColumn={setSelectionColumn}
+                policyPeriod={policyPeriod}
+                setPolicyPeriod={setPolicyPeriod}
+                quantile={quantile}
+                setQuantile={setQuantile}
+                rddCutoff={rddCutoff}
+                setRddCutoff={setRddCutoff}
+                rddBandwidth={rddBandwidth}
+                setRddBandwidth={setRddBandwidth}
+                aiSuggested={aiSuggested}
+                setAiSuggested={setAiSuggested}
+                autofillHints={autofillHints}
+                runAutofill={runAutofill}
+                modelType={modelType}
+                setModelType={setModelType}
+                modelGuide={modelGuide}
+                catalogSummary={catalogSummary}
+                activeCheckpointId={activeCheckpointId}
+                batchIntent={batchIntent}
+                setBatchIntent={setBatchIntent}
+                runBatchExplore={runBatchExplore}
+                syncBatchSpecsTemplate={syncBatchSpecsTemplate}
+                compareActiveBatch={compareActiveBatch}
+                exportActiveBatch={exportActiveBatch}
+                rerunActiveCheckpoint={rerunActiveCheckpoint}
+                batchSpecsText={batchSpecsText}
+                setBatchSpecsText={setBatchSpecsText}
+                batchNotice={batchNotice}
+                batchCompare={batchCompare}
+                runIvSkill={runIvSkill}
+                runDesignSkill={runDesignSkill}
+                ivSkillMarkdown={ivSkillMarkdown}
+                designSkillMarkdown={designSkillMarkdown}
+                spatialMode={spatialMode}
+                setSpatialMode={setSpatialMode}
+                spatialLat={spatialLat}
+                setSpatialLat={setSpatialLat}
+                spatialLon={spatialLon}
+                setSpatialLon={setSpatialLon}
+                spatialK={spatialK}
+                setSpatialK={setSpatialK}
+                spatialEdgesJson={spatialEdgesJson}
+                setSpatialEdgesJson={setSpatialEdgesJson}
+                dmlLearner={dmlLearner}
+                setDmlLearner={setDmlLearner}
+                dmlFolds={dmlFolds}
+                setDmlFolds={setDmlFolds}
+                scanRdd={scanRdd}
+                rddScanNotice={rddScanNotice}
+                rddCandidates={rddCandidates}
+                caseMatch={caseMatch}
+                applyCaseMapping={applyCaseMapping}
+                refreshCaseMatch={refreshCaseMatch}
+                recommendation={recommendation}
+                recommendationNotice={recommendationNotice}
+                confirmedCheckpoints={confirmedCheckpoints}
+                confirmRecommendation={confirmRecommendation}
+                run={run}
+                researchPath={researchPath}
+                useCandidateQuestion={useCandidateQuestion}
+                collaborationCheckpoints={collaborationCheckpoints}
+                toggleCheckpoint={toggleCheckpoint}
+                focusCheckpointTarget={focusCheckpointTarget}
+                runResult={runResult}
+                runNotice={runNotice}
+                explanation={explanation}
+                explainLoading={explainLoading}
+                requestExplanation={requestExplanation}
+                viewingVersionId={viewingVersionId}
+                activeVersionId={activeVersionId}
+                setViewingVersionId={setViewingVersionId}
+                runs={runs}
+                comparison={comparison}
+                compareIds={compareIds}
+                report={report}
+                makeReport={makeReport}
+                setShowReportPage={setShowReportPage}
+                exportReportMd={exportReportMd}
+                exportReportPdf={exportReportPdf}
+                exportReportWord={exportReportWord}
+              />
             </section>
 
             {showChat ? (
@@ -2746,932 +2723,3 @@ export default function App() {
   );
 }
 
-function Panel({
-  title,
-  icon,
-  children,
-  className,
-  style
-}: {
-  title: string;
-  icon: React.ReactNode;
-  children: React.ReactNode;
-  className?: string;
-  style?: CSSProperties;
-}) {
-  const classes = ["panel", style ? "resizable-panel" : "", className ?? ""].filter(Boolean).join(" ");
-  return (
-    <section className={classes} style={style}>
-      <div className="panel-title">
-        {icon}
-        <h2>{title}</h2>
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function UserGuideView() {
-  const sections = [
-    {
-      title: "1. 填写你的模型 API",
-      text: "第一次打开会先要求填写自己的模型 API：请求地址、模型名称和 API Key。配置保存在本机，不写进代码。也可以点「稍后再说」先用本地规则；之后随时可在右上角齿轮修改。"
-    },
-    {
-      title: "2. 打开和确认状态",
-      text: "双击项目根目录的 小计.exe。启动后看顶部状态条：显示「后端服务在线」时，本地分析服务已经准备好。工作台以中栏 4 步分析流程为主轴，左侧放数据端信息，右侧是浮动问答小窗。"
-    },
-    {
-      title: "3. 选择数据或使用示例",
-      text: "自己的数据点击左侧「选择」，支持 CSV、xlsx、xls。想快速体验完整流程时点击「示例」，它会加载城市面板示例数据，并自动准备研究问题、变量、模型推荐、运行结果和报告草稿。"
-    },
-    {
-      title: "4. 生成字段画像并核对含义",
-      text: "选择文件后点击左侧「生成字段画像」。小计会先读字段类型与质量，再用你的模型解释每一列是什么意思。请在第 1 步「字段含义核对」里判断对不对，改完后点「全部确认」。同时还能看关系网络、散点、热力、直方、箱线和分类柱状图。"
-    },
-    {
-      title: "5. 填写研究问题和变量（第 1-2 步）",
-      text: "中栏第 1 步填写研究问题，例如「数字经济发展是否会提升城市创新水平？」。第 2 步填写被解释变量 Y、解释变量 X，以及个体列、时间列、处理列、断点变量或工具变量。也可以直接对右侧小计说：「把创新指数设为 Y 并识别变量」。"
-    },
-    {
-      title: "6. 推荐并运行模型（第 3 步）",
-      text: "进入中栏第 3 步，点击「推荐模型」后小计会根据研究问题、字段和变量配置给出模型建议。确认模型类型后点击「运行模型」。当前 OLS、Logit、面板固定效应支持直接运行；DID、RDD、IV-2SLS 会先给识别路径、检查清单和代码模板。完整模型检验框架见项目文档 docs/model-check-framework.md。"
-    },
-    {
-      title: "7. 查看研究路径",
-      text: "第 3 步动态面板中会展示研究路径，包含候选研究问题、变量设定、识别思路、假设边界和协作检查点。候选问题可以直接采用，也可以放入右侧问答继续展开。"
-    },
-    {
-      title: "8. 使用小计问答（右侧浮动窗）",
-      text: "点击右下角「小计」浮动按钮打开问答窗。你可以提问，也可以直接下指令，例如「把创新指数设为 Y」「推荐模型」「运行 OLS」。小计会改工作台字段、跳转步骤并触发对应操作。问答同样会读取当前画像、变量、推荐与结果上下文。"
-    },
-    {
-      title: "9. 生成和导出报告（第 4 步）",
-      text: "进入第 4 步点击「生成报告」，再点击「查看报告」进入全屏报告页。报告页左侧有目录，中间是 Markdown 预览，右侧可以打开小计对话辅助润色。支持导出 MD 和 PDF。"
-    },
-    {
-      title: "10. 常见问题",
-      text: "后端离线时先关闭软件再重新打开；端口被占用时关闭其他小计窗口；Excel 读取失败时确认文件没有被 Excel 占用且表头在第一行；模型运行失败时优先检查变量名、数值类型、缺失值和样本量。"
-    }
-  ];
-
-  return (
-    <div className="guide-body">
-      <div className="guide-lead">
-        <strong>从数据到报告的完整流程</strong>
-        <span>按下面顺序走一遍，就能完成一次建模练习或论文建模草稿。</span>
-      </div>
-      <div className="guide-grid">
-        {sections.map((section) => (
-          <details className="guide-section" key={section.title}>
-            <summary>
-              <span className="guide-section-number">{section.title}</span>
-              <div className="guide-section-copy">
-                <strong>{section.title}</strong>
-                <span>{section.text?.substring(0, 40)}</span>
-              </div>
-              <span className="guide-section-icon">
-                <ChevronDown size={16} />
-              </span>
-            </summary>
-            <p>{section.text}</p>
-          </details>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function ColumnResizeHandle({
-  active,
-  label,
-  onPointerDown
-}: {
-  active: boolean;
-  label: string;
-  onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
-}) {
-  return (
-    <div
-      className={active ? "column-resizer active" : "column-resizer"}
-      role="separator"
-      aria-label={label}
-      aria-orientation="vertical"
-      onPointerDown={onPointerDown}
-    />
-  );
-}
-
-function PanelResizeHandle({
-  active,
-  label,
-  onPointerDown,
-  onDoubleClick
-}: {
-  active: boolean;
-  label: string;
-  onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
-  onDoubleClick: () => void;
-}) {
-  return (
-    <div
-      className={active ? "panel-resizer active" : "panel-resizer"}
-      role="separator"
-      aria-label={label}
-      aria-orientation="horizontal"
-      title="拖动调整当前板块高度，双击恢复本列高度"
-      onPointerDown={onPointerDown}
-      onDoubleClick={onDoubleClick}
-    />
-  );
-}
-
-function SampleScenarioBrief({
-  profile,
-  stage
-}: {
-  profile: DataProfile | null;
-  stage: SampleStage;
-}) {
-  if (stage === "idle" && !isSampleProfile(profile)) return null;
-
-  return (
-    <details className="scenario-brief">
-      <summary>
-        <span>示例说明</span>
-        <strong>{SAMPLE_SCENARIO.brief.title}</strong>
-      </summary>
-      <p>
-        这份示例数据把多个城市跨年份数据放在一起，用来学习从字段画像、变量设定到模型运行的完整流程。你可以直接换成自己的 CSV 或 Excel。
-      </p>
-      <div className="scenario-learning-list">
-        {SAMPLE_SCENARIO.learningSteps.map((step, index) => (
-          <div key={step}>
-            <strong>{index + 1}</strong>
-            <span>{step}</span>
-          </div>
-        ))}
-      </div>
-      <div className="scenario-grid">
-        <div>
-          <span>研究对象</span>
-          <strong>{SAMPLE_SCENARIO.brief.subject}</strong>
-        </div>
-        <div>
-          <span>识别路径</span>
-          <strong>{SAMPLE_SCENARIO.brief.method}</strong>
-        </div>
-        <div>
-          <span>学习重点</span>
-          <strong>{SAMPLE_SCENARIO.brief.focus}</strong>
-        </div>
-      </div>
-      <div className="scenario-field-list">
-        {SAMPLE_SCENARIO.fields.map(([name, label]) => (
-          <span key={name}>
-            <strong>{name}</strong>
-            {label}
-          </span>
-        ))}
-      </div>
-    </details>
-  );
-}
-
-function SettingsDialog({
-  settings,
-  setupMode,
-  onChange,
-  onApplyPreset,
-  onSave,
-  onReset,
-  onSkip,
-  onClose
-}: {
-  settings: ModelSettings;
-  setupMode: boolean;
-  onChange: <K extends keyof ModelSettings>(key: K, value: ModelSettings[K]) => void;
-  onApplyPreset: (preset: ModelPreset) => void;
-  onSave: () => void;
-  onReset: () => void;
-  onSkip: () => void;
-  onClose: () => void;
-}) {
-  const activePreset = detectPreset(settings);
-  return (
-    <div className="modal-backdrop" onMouseDown={onClose}>
-      <section
-        className={`settings-dialog ${setupMode ? "settings-dialog-setup" : ""}`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-title"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <div className="settings-head">
-          <div>
-            <p className="eyebrow">{setupMode ? "使用前第一步" : "模型连接"}</p>
-            <h2 id="settings-title">{setupMode ? "填写你的模型 API" : "设置"}</h2>
-          </div>
-          {!setupMode ? (
-            <button className="icon-button" type="button" onClick={onClose} title="关闭" aria-label="关闭">
-              <X size={18} />
-            </button>
-          ) : null}
-        </div>
-
-        <p className="settings-lead">
-          支持任意 OpenAI 兼容接口：填「请求地址 + 模型名称 + API Key」即可。下面预设只是快捷填充，也可选「自定义」手填学校/公司网关。
-        </p>
-
-        <div className="settings-presets">
-          {MODEL_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className={activePreset === preset.id ? "settings-preset settings-preset-active" : "settings-preset"}
-              onClick={() => onApplyPreset(preset)}
-            >
-              <strong>{preset.label}</strong>
-              <span>{preset.hint}</span>
-            </button>
-          ))}
-        </div>
-
-        {!setupMode ? (
-          <div className="settings-switch">
-            <label className="toggle-field">
-              <input type="checkbox" checked={settings.enabled} onChange={(event) => onChange("enabled", event.target.checked)} />
-              <span>启用自定义模型</span>
-            </label>
-            <span className="settings-mode">{settings.enabled ? "自定义模型" : "本地规则"}</span>
-          </div>
-        ) : null}
-
-        <div className="settings-form">
-          <label className="field">
-            <span>请求地址</span>
-            <input
-              value={settings.baseUrl}
-              placeholder="https://api.example.com/v1"
-              onChange={(event) => onChange("baseUrl", event.target.value)}
-            />
-          </label>
-          <label className="field">
-            <span>模型名称</span>
-            <input
-              value={settings.model}
-              placeholder="按服务商控制台填写，如 gpt-4o-mini / qwen-plus"
-              onChange={(event) => onChange("model", event.target.value)}
-            />
-          </label>
-          <label className="field">
-            <span>API Key</span>
-            <input
-              value={settings.apiKey}
-              type="password"
-              placeholder="sk-..."
-              onChange={(event) => onChange("apiKey", event.target.value)}
-            />
-          </label>
-          <label className="field">
-            <span>超时秒数</span>
-            <input
-              value={settings.timeout}
-              min="5"
-              step="1"
-              type="number"
-              onChange={(event) => onChange("timeout", event.target.value)}
-            />
-          </label>
-        </div>
-
-        <div className="settings-note">
-          只要服务商提供 OpenAI Chat Completions 兼容接口就能用。配置只保存在本机，不会写入项目代码。
-        </div>
-
-        <div className="settings-actions">
-          {setupMode ? (
-            <button className="secondary" type="button" onClick={onSkip}>
-              <span>稍后再说</span>
-            </button>
-          ) : (
-            <button className="secondary" type="button" onClick={onReset}>
-              <RotateCcw size={16} />
-              <span>恢复默认</span>
-            </button>
-          )}
-          <button type="button" onClick={onSave}>
-            <Save size={16} />
-            <span>{setupMode ? "保存并开始" : "保存"}</span>
-          </button>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function Input({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      <input value={value} onChange={(event) => onChange(event.target.value)} />
-    </label>
-  );
-}
-
-function VariableColumnReference({ profile }: { profile: DataProfile | null }) {
-  if (!profile) {
-    return (
-      <div className="variable-reference variable-reference-empty">
-        生成字段画像后，这里会显示可用字段参考。
-      </div>
-    );
-  }
-
-  const numericColumns = profile.columns.filter((column) => (
-    column.kind === "数值" || /int|float|double|number|decimal/i.test(column.dtype)
-  ));
-  const entityNames = new Set([
-    ...(profile.diagnostics?.possible_entity_columns ?? []),
-    profile.diagnostics?.panel_hint?.entity_column
-  ].filter(Boolean));
-  const timeNames = new Set([
-    ...(profile.diagnostics?.possible_time_columns ?? []),
-    profile.diagnostics?.panel_hint?.time_column
-  ].filter(Boolean));
-  const structureColumns = profile.columns.filter((column) => entityNames.has(column.name) || timeNames.has(column.name));
-  const used = new Set([...numericColumns, ...structureColumns].map((column) => column.name));
-  const otherColumns = profile.columns.filter((column) => !used.has(column.name));
-  const groups = [
-    { title: "Y / X 候选", columns: numericColumns.slice(0, 10) },
-    { title: "个体 / 时间", columns: structureColumns.slice(0, 8) },
-    { title: "其他字段", columns: otherColumns.slice(0, 8) }
-  ].filter((group) => group.columns.length > 0);
-
-  return (
-    <div className="variable-reference">
-      <div className="variable-reference-head">
-        <span>字段参考</span>
-        <strong>{profile.columns.length} 列</strong>
-      </div>
-      <div className="variable-reference-groups">
-        {groups.map((group) => (
-          <div className="variable-reference-group" key={group.title}>
-            <span>{group.title}</span>
-            <div>
-              {group.columns.map((column) => (
-                <span className="variable-chip" key={`${group.title}-${column.name}`} title={`${column.name} · ${dtypeLabel(column.dtype)}`}>
-                  {column.name}
-                </span>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function dataQualityRisks(profile: DataProfile): string[] {
-  const diagnostics = profile.diagnostics;
-  if (!diagnostics) return [];
-
-  const risks: string[] = [];
-  if (diagnostics.duplicate_rows > 0) {
-    risks.push(`重复行 ${diagnostics.duplicate_rows} 行，建模前需要确认是否重复采样。`);
-  }
-  diagnostics.high_missing_columns.slice(0, 2).forEach((item) => {
-    risks.push(`${item.name} 缺失率 ${formatPercent(item.missing_rate)}，可能影响样本保留。`);
-  });
-  diagnostics.constant_columns.slice(0, 2).forEach((name) => {
-    risks.push(`${name} 近似常量，进入回归前要确认是否有解释价值。`);
-  });
-  diagnostics.outlier_columns.slice(0, 2).forEach((item) => {
-    risks.push(`${item.name} 有 ${item.outliers} 个 IQR 异常值，建议先看分布或做稳健处理。`);
-  });
-  diagnostics.modeling_warnings.slice(0, 3).forEach((item) => {
-    risks.push(`${item.name}：${item.reason}`);
-  });
-
-  return Array.from(new Set(risks)).slice(0, 4);
-}
-
-function DataQualityBrief({
-  profile
-}: {
-  profile: DataProfile | null;
-}) {
-  if (!profile) return null;
-
-  const diagnostics = profile.diagnostics;
-  const riskItems = dataQualityRisks(profile);
-
-  if (!diagnostics) {
-    return (
-      <div className="quality-brief">
-        <div className="quality-head">
-          <span>数据体检</span>
-          <strong>基础</strong>
-        </div>
-        <div className="quality-metrics">
-          <div>
-            <strong>{profile.rows}</strong>
-            <span>样本量</span>
-          </div>
-          <div>
-            <strong>{profile.columns_count}</strong>
-            <span>字段数</span>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const panel = diagnostics.panel_hint;
-  const riskCount = (
-    (diagnostics.duplicate_rows > 0 ? 1 : 0) +
-    diagnostics.high_missing_columns.length +
-    diagnostics.constant_columns.length +
-    diagnostics.outlier_columns.length +
-    diagnostics.modeling_warnings.length
-  );
-
-  return (
-    <div className="quality-brief">
-      <div className="quality-head">
-        <span>数据体检</span>
-        <strong>概览</strong>
-      </div>
-      <div className="quality-metrics">
-        <div>
-          <strong>{formatPercent(diagnostics.missing_rate)}</strong>
-          <span>缺失率</span>
-        </div>
-        <div>
-          <strong>{diagnostics.duplicate_rows}</strong>
-          <span>重复行</span>
-        </div>
-        <div>
-          <strong>{riskCount}</strong>
-          <span>风险项</span>
-        </div>
-        <div>
-          <strong>{diagnostics.relationship_hints.length}</strong>
-          <span>关系线索</span>
-        </div>
-      </div>
-      {panel ? (
-        <div className="quality-panel-line">
-          <strong>{panel.entity_column} × {panel.time_column}</strong>
-          <span>{panel.units} 个个体，{panel.periods} 期，{panel.is_balanced ? "平衡面板" : `缺 ${panel.missing_cells} 格`}</span>
-        </div>
-      ) : null}
-      <ul className="quality-risk-list">
-        {(riskItems.length ? riskItems : ["暂未发现明显质量风险。"]).map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function ProfileTable({ profile, dictionary }: { profile: DataProfile | null; dictionary?: VariableDictionary | null }) {
-  if (!profile) {
-    return <div className="empty">尚未生成字段画像。</div>;
-  }
-
-  const diagnostics = profile.diagnostics;
-
-  return (
-    <div className="profile-stack">
-      {diagnostics ? (
-        <DataDiagnosticsView profile={profile} dictionary={dictionary} />
-      ) : (
-        <div className="metric-row">
-          <span>{profile.rows} 行</span>
-          <span>{profile.columns_count} 列</span>
-        </div>
-      )}
-
-      <details className="profile-details">
-        <summary>字段明细（{profile.columns_count} 列）</summary>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>字段</th>
-                <th>类型</th>
-                <th>缺失</th>
-                <th>样例</th>
-              </tr>
-            </thead>
-            <tbody>
-              {profile.columns.map((column) => {
-                const entry = dictionary?.entries?.[column.name];
-                return (
-                  <tr key={column.name}>
-                    <td title={entry?.description ?? column.name}>
-                      <strong>{entry?.label || column.name}</strong>
-                      {entry?.label && entry.label !== column.name ? (
-                        <span className="note"> · {column.name}</span>
-                      ) : null}
-                    </td>
-                    <td>{column.kind ?? dtypeLabel(column.dtype)}</td>
-                    <td>{formatPercent(column.missing_rate)}</td>
-                    <td title={column.sample_values.join(", ")}>{column.sample_values.slice(0, 3).join(", ")}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </details>
-    </div>
-  );
-}
-
-function DataDiagnosticsView({ profile, dictionary }: { profile: DataProfile; dictionary?: VariableDictionary | null }) {
-  const diagnostics = profile.diagnostics;
-  if (!diagnostics) return null;
-
-  const panel = diagnostics.panel_hint;
-  const riskItems = [
-    ...diagnostics.modeling_warnings.map((item) => `${item.name}：${item.reason}`),
-    ...diagnostics.outlier_columns.map((item) => `${item.name}：发现 ${item.outliers} 个 IQR 异常值`),
-  ];
-
-  if (diagnostics.duplicate_rows > 0) {
-    riskItems.unshift(`重复行：${diagnostics.duplicate_rows} 行`);
-  }
-
-  if (riskItems.length === 0) {
-    riskItems.push("暂未发现明显质量风险。");
-  }
-
-  return (
-    <div className="diagnostics">
-      <div className="diagnostic-cards">
-        <div className="diagnostic-card">
-          <span>样本量</span>
-          <strong>{profile.rows}</strong>
-          <small>{profile.columns_count} 个字段</small>
-        </div>
-        <div className="diagnostic-card">
-          <span>总缺失</span>
-          <strong>{formatPercent(diagnostics.missing_rate)}</strong>
-          <small>{diagnostics.total_missing} 个单元格</small>
-        </div>
-        <div className="diagnostic-card">
-          <span>重复行</span>
-          <strong>{diagnostics.duplicate_rows}</strong>
-          <small>{diagnostics.duplicate_rows ? "需要核查" : "未发现"}</small>
-        </div>
-        <div className="diagnostic-card">
-          <span>字段类型</span>
-          <strong>{diagnostics.numeric_columns}/{diagnostics.categorical_columns}</strong>
-          <small>数值 / 分类文本</small>
-        </div>
-      </div>
-
-      <div className="diagnostic-section">
-        <div className="diagnostic-title">结构识别</div>
-        <div className="diagnostic-tags">
-          <span>时间列：{diagnostics.possible_time_columns.join(", ") || "未识别"}</span>
-          <span>个体/地区列：{diagnostics.possible_entity_columns.join(", ") || "未识别"}</span>
-          <span>时间类型字段：{diagnostics.datetime_columns}</span>
-        </div>
-        {panel ? (
-          <div className="panel-hint">
-            <strong>{panel.entity_column} × {panel.time_column}</strong>
-            <span>{panel.units} 个个体，{panel.periods} 期，{panel.is_balanced ? "平衡面板" : `缺 ${panel.missing_cells} 个观测格`}</span>
-          </div>
-        ) : null}
-      </div>
-
-      <div className="diagnostic-section">
-        <div className="diagnostic-title">分类字段</div>
-        <div className="diagnostic-tags">
-          {diagnostics.categorical_summaries.length ? (
-            diagnostics.categorical_summaries.slice(0, 6).map((item) => (
-              <span key={item.name}>{item.name}：{item.unique} 类</span>
-            ))
-          ) : (
-            <span>暂无分类字段</span>
-          )}
-        </div>
-      </div>
-
-      <div className="diagnostic-section">
-        <div className="diagnostic-title">关系线索</div>
-        {diagnostics.relationship_hints?.length ? (
-          <>
-            <RelationshipNetwork hints={diagnostics.relationship_hints.slice(0, 8)} dictionary={dictionary} />
-            <div className="relationship-list">
-              {diagnostics.relationship_hints.slice(0, 5).map((item) => (
-                <div className="relationship-item" key={`${item.left}-${item.right}`}>
-                  <div>
-                    <strong>{item.left}</strong>
-                    <span>{item.direction}</span>
-                    <strong>{item.right}</strong>
-                  </div>
-                  <p>{item.method} = {item.score.toFixed(3)}；{item.note}</p>
-                </div>
-              ))}
-            </div>
-          </>
-        ) : (
-          <div className="empty compact-empty">暂未发现明显变量关系。</div>
-        )}
-      </div>
-
-      <div className="diagnostic-section">
-        <div className="diagnostic-title">风险提示</div>
-        <ul className="diagnostic-list">
-          {riskItems.slice(0, 8).map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
-function ResearchPathView({
-  path,
-  onUseQuestion
-}: {
-  path: ResearchPath | null;
-  onUseQuestion: (question: string) => void;
-}) {
-  if (!path) {
-    return <div className="empty">等待数据画像。</div>;
-  }
-
-  return (
-    <div className="research-path">
-      <div className="path-question">
-        <span>当前主线</span>
-        <strong>{path.question}</strong>
-      </div>
-
-      <div className="path-section">
-        <div className="path-title">候选研究问题</div>
-        <div className="question-candidate-list">
-          {path.questionCandidates.map((item) => (
-            <div className="question-candidate" key={item}>
-              <p>{item}</p>
-              <div>
-                <button type="button" onClick={() => onUseQuestion(item)}>采用</button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="path-grid">
-        <div className="path-card">
-          <span>数据结构</span>
-          <p>{path.structure}</p>
-        </div>
-        <div className="path-card">
-          <span>变量设定</span>
-          <p>Y：{path.outcome}</p>
-          <p>X：{path.coreVariables.join(", ") || "待确认"}</p>
-          {path.controls.length ? <p>控制：{path.controls.join(", ")}</p> : null}
-        </div>
-        <div className="path-card">
-          <span>推荐方向</span>
-          <strong>{modelLabel(path.model)}</strong>
-          <p>{path.model === "Panel Fixed Effects" ? "适合先整理固定效应模型，再讨论因果解释边界。" : "适合先建立基准模型，再逐步加入识别设计。"}</p>
-        </div>
-      </div>
-
-      <div className="path-columns">
-        <div className="path-section">
-          <div className="path-title">关键假设</div>
-          <ul className="path-list">
-            {path.assumptions.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </div>
-        <div className="path-section">
-          <div className="path-title">风险边界</div>
-          <ul className="path-list">
-            {path.risks.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
-      <div className="path-section">
-        <div className="path-title">下一步判断</div>
-        <div className="path-tags">
-          {path.nextSteps.map((item) => (
-            <span key={item}>{item}</span>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CollaborationCheckpoints({
-  checkpoints,
-  confirmedIds,
-  onToggle,
-  onFocus
-}: {
-  checkpoints: CollaborationCheckpoint[];
-  confirmedIds: string[];
-  onToggle: (id: string) => void;
-  onFocus: (target: CheckpointTarget) => void;
-}) {
-  if (!checkpoints.length) return null;
-
-  const confirmedCount = checkpoints.filter((item) => confirmedIds.includes(item.id)).length;
-
-  return (
-    <div className="checkpoints">
-      <div className="checkpoints-head">
-        <div>
-          <span>协作检查点</span>
-          <strong>{confirmedCount}/{checkpoints.length} 已确认</strong>
-        </div>
-      </div>
-      <div className="checkpoint-list">
-        {checkpoints.map((checkpoint) => {
-          const checked = confirmedIds.includes(checkpoint.id);
-          return (
-            <div className={`checkpoint-item ${checked ? "checkpoint-item-done" : ""}`} key={checkpoint.id}>
-              <label className="checkpoint-check">
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => onToggle(checkpoint.id)}
-                  aria-label={`确认${checkpoint.title}`}
-                />
-              </label>
-              <div className="checkpoint-copy">
-                <div className="checkpoint-title-row">
-                  <strong>{checkpoint.title}</strong>
-                  <span>{checked ? "已确认" : checkpoint.badge}</span>
-                </div>
-                <p>{checkpoint.detail}</p>
-              </div>
-              <button className="checkpoint-action" type="button" onClick={() => onFocus(checkpoint.target)}>
-                去处理
-              </button>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function RecommendationView({
-  recommendation,
-  notice
-}: {
-  recommendation: ModelRecommendation | null;
-  notice: string | null;
-}) {
-  if (notice) {
-    return <div className="empty">{notice}</div>;
-  }
-
-  if (!recommendation) {
-    return <div className="empty">模型推荐会给出适合的模型、推荐理由、检查清单和可运行代码。</div>;
-  }
-
-  return (
-    <div className="stack">
-      <div className="model-line">
-        <strong>{modelLabel(recommendation.model)}</strong>
-        <span>{providerLabel(recommendation.provider)}</span>
-      </div>
-      <p>{recommendation.reason}</p>
-      <ul>
-        {recommendation.required_checks.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-      {recommendation.maas_error ? <p className="note">{recommendation.maas_error}</p> : null}
-      {recommendation.maas_note ? <p className="note">{recommendation.maas_note}</p> : null}
-      <pre className="code">{recommendation.generated_code}</pre>
-    </div>
-  );
-}
-
-function RunResultView({
-  result,
-  notice,
-  dictionary,
-  explanation,
-  explainLoading,
-  onExplain
-}: {
-  result: RunModelResponse | null;
-  notice: string | null;
-  dictionary?: VariableDictionary | null;
-  explanation?: ModelExplanation | null;
-  explainLoading?: boolean;
-  onExplain?: () => void;
-}) {
-  if (notice) {
-    return <div className="empty">{notice}</div>;
-  }
-
-  if (!result) {
-    return <div className="empty">模型结果会显示样本量、R2、系数、标准误、统计量和 p 值。</div>;
-  }
-  if (!result.success || !result.results) {
-    return <div className="empty">{result.error ?? "模型没有返回结果。"}</div>;
-  }
-
-  return (
-    <div className="table-wrap">
-      <div className="metric-row">
-        <span>{modelLabel(result.model_type)}</span>
-        <span>样本量={result.results.sample_size}</span>
-        {result.results.r_squared !== null ? <span>R2={formatNumber(result.results.r_squared)}</span> : null}
-      </div>
-      {result.warnings.map((warning) => (
-        <p className="note" key={warning}>
-          {warning}
-        </p>
-      ))}
-      {onExplain ? (
-        <ExplanationCard explanation={explanation ?? null} loading={Boolean(explainLoading)} onRegenerate={onExplain} />
-      ) : null}
-      <ResultInterpretation result={result} />
-      <CoefficientTable coefficients={result.results.coefficients} dictionary={dictionary} />
-    </div>
-  );
-}
-
-function ResultInterpretation({ result }: { result: RunModelResponse }) {
-  if (!result.results) return null;
-
-  const primary = mainCoefficient(result.results.coefficients);
-  const significant = significantCoefficients(result.results.coefficients);
-  const primaryText =
-    primary && hasNumber(primary.coefficient)
-      ? `${primary.variable} 为${coefficientDirection(primary.coefficient)}，系数 ${formatNumber(primary.coefficient)}，${significanceText(primary.p_value)}。`
-      : "还没有可直接解读的核心系数。";
-  const significantText = significant.length
-    ? significant
-        .map((item) => `${item.variable}（${coefficientDirection(item.coefficient)}，p=${formatNumber(item.p_value)}）`)
-        .join("；")
-    : "暂未看到 5% 水平显著的解释变量。";
-
-  return (
-    <div className="result-insights">
-      <section className="result-insight-card">
-        <span>核心变量</span>
-        <p>{primaryText}</p>
-      </section>
-      <section className="result-insight-card">
-        <span>显著项</span>
-        <p>{significantText}</p>
-      </section>
-      <section className="result-insight-card">
-        <span>解释边界</span>
-        <p>{resultBoundary(result.model_type)}</p>
-      </section>
-    </div>
-  );
-}
-
-function CoefficientTable({ coefficients, dictionary }: { coefficients: CoefficientResult[]; dictionary?: VariableDictionary | null }) {
-  return (
-    <table>
-      <thead>
-        <tr>
-          <th>变量</th>
-          <th>系数</th>
-          <th>标准误</th>
-          <th>统计量</th>
-          <th>p 值</th>
-        </tr>
-      </thead>
-      <tbody>
-        {coefficients.map((item) => (
-          <tr key={item.variable}>
-            <td title={item.variable}>
-              {displayName(item.variable, dictionary) !== item.variable
-                ? displayName(item.variable, dictionary)
-                : translateVariable(item.variable)}
-            </td>
-            <td>{formatNumber(item.coefficient)}</td>
-            <td>{formatNumber(item.std_error)}</td>
-            <td>{formatNumber(item.t_statistic)}</td>
-            <td>{formatNumber(item.p_value)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}

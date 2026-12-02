@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,7 @@ from sidecar.schemas import ModelExplanation, ModelRunRecord, VariableDictionary
 DATA_DIR_ENV = "XIAOJI_PROJECT_DATA_DIR"
 _SAFE_ID = re.compile(r"^[A-Za-z0-9._-]{1,120}$")
 _VERSION_ID = re.compile(r"^v(\d{3,})$")
+_RUN_WRITE_LOCK = threading.RLock()
 
 
 class ProjectStoreError(ValueError):
@@ -79,7 +81,18 @@ def _atomic_write_json(path: Path, payload: Any) -> None:
             handle.write(text)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp, path)
+        last_error: OSError | None = None
+        for attempt in range(8):
+            try:
+                os.replace(tmp, path)
+                last_error = None
+                break
+            except OSError as exc:
+                # Windows 并行批跑时偶发 WinError 32（目标/临时文件被占用）。
+                last_error = exc
+                time.sleep(0.02 * (attempt + 1))
+        if last_error is not None:
+            raise last_error
     finally:
         if tmp.exists():
             try:
@@ -182,6 +195,10 @@ def _version_number(version_id: str) -> int:
 def next_version_id(dataset_id: str) -> str:
     entries = read_run_index(dataset_id)
     last = max((_version_number(str(item.get("version_id", ""))) for item in entries), default=0)
+    folder = runs_dir(dataset_id)
+    if folder.exists():
+        for path in folder.glob("v*.json"):
+            last = max(last, _version_number(path.stem))
     return f"v{last + 1:03d}"
 
 
@@ -204,19 +221,21 @@ def _scan_runs(dataset_id: str) -> list[ModelRunRecord]:
 
 
 def save_model_run(record: ModelRunRecord) -> ModelRunRecord:
-    path = run_path(record.dataset_id, record.version_id)
-    _atomic_write_json(path, record.model_dump(mode="json"))
+    with _RUN_WRITE_LOCK:
+        path = run_path(record.dataset_id, record.version_id)
+        _atomic_write_json(path, record.model_dump(mode="json"))
 
-    entries = [item for item in _read_index_raw(record.dataset_id) if item.get("version_id") != record.version_id]
-    entries.append(_index_entry(record))
-    _write_index(record.dataset_id, entries)
-    return record
+        entries = [item for item in _read_index_raw(record.dataset_id) if item.get("version_id") != record.version_id]
+        entries.append(_index_entry(record))
+        _write_index(record.dataset_id, entries)
+        return record
 
 
 def create_model_run(record: ModelRunRecord) -> ModelRunRecord:
     """分配下一个版本号后落盘；调用方传入的 version_id 会被覆盖。"""
-    record = record.model_copy(update={"version_id": next_version_id(record.dataset_id)})
-    return save_model_run(record)
+    with _RUN_WRITE_LOCK:
+        record = record.model_copy(update={"version_id": next_version_id(record.dataset_id)})
+        return save_model_run(record)
 
 
 def read_model_run(dataset_id: str, version_id: str) -> ModelRunRecord | None:

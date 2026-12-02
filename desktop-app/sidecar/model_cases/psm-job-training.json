@@ -1,0 +1,45 @@
+{
+  "id": "psm-job-training",
+  "model_id": "PSM",
+  "title": "培训项目倾向得分匹配",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "LaLonde/培训评估类：可观测选择下匹配 ATT。"
+  },
+  "design_summary": "treatment 0/1 + 协变量估倾向得分 + 最近邻。",
+  "identification": "条件独立 + 共同支撑；不可观测选择仍偏。",
+  "required_roles": {
+    "y": "earnings",
+    "treatment": "train",
+    "x": [
+      "age",
+      "educ"
+    ]
+  },
+  "keywords": [
+    "psm",
+    "匹配",
+    "倾向得分",
+    "培训",
+    "att"
+  ],
+  "column_aliases": {
+    "treatment": [
+      "treat",
+      "train",
+      "处理"
+    ],
+    "y": [
+      "earn",
+      "wage",
+      "收入"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

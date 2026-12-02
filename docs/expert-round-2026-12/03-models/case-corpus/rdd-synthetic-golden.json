@@ -1,0 +1,39 @@
+{
+  "id": "rdd-synthetic-golden",
+  "model_id": "RDD",
+  "title": "仓库 RDD golden",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "cutoff 右侧 y 是否跳升？"
+  },
+  "design_summary": "running 均匀分布，0 处处理概率跳变。",
+  "identification": "锐断点局部线性。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "running": [
+      "running"
+    ],
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "rdd",
+    "断点",
+    "running",
+    "cutoff"
+  ],
+  "column_aliases": {},
+  "suggested_params": {
+    "cutoff": 0.0,
+    "bandwidth": null
+  },
+  "fixture_path": "docs/expert-round-2026-12/03-models/rdd/golden/data.csv",
+  "warnings": [
+    "golden 供 scan/估计联调。"
+  ]
+}

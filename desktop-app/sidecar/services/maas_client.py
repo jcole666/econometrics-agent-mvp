@@ -11,6 +11,9 @@ from urllib.parse import urlparse
 from sidecar.schemas import LLMConfig, ModelRequest
 from sidecar.services.code_generator import generate_code
 from sidecar.services.config_paths import read_env_file, resolve_env_file
+from sidecar.services.model_catalog import MODEL_CATALOG
+
+SUPPORTED_MODELS = {item["id"] for item in MODEL_CATALOG}
 
 
 def _env_file() -> Path | None:
@@ -22,7 +25,6 @@ DEFAULT_BASE_URL = "https://api.modelarts-maas.com/openai/v1"
 DEFAULT_MODEL = "deepseek-v4-pro"
 MODELARTS_MODELS = frozenset({"deepseek-v4-pro", "deepseek-flash"})
 DEEPSEEK_OFFICIAL_MODELS = frozenset({"deepseek-chat", "deepseek-reasoner"})
-SUPPORTED_MODELS = {"OLS", "Logit", "Panel Fixed Effects", "DID", "IV-2SLS", "RDD"}
 
 # 常见厂商仅作文档/健康检查参考；真正校验不再强制白名单，
 # 任何 OpenAI 兼容的 https 地址都可以由用户自行填写。
@@ -276,22 +278,33 @@ def _is_disabled(value: str) -> bool:
 
 
 def _build_recommendation_messages(request: ModelRequest, fallback: dict[str, Any]) -> list[dict[str, str]]:
+    from sidecar.services.model_guide_rag import guide_context_for_llm
+
     payload = {
         "request": _dump_model(request),
         "rule_recommendation": fallback,
     }
-    return [
+    messages = [
         {
             "role": "system",
             "content": (
                 "你负责帮助用户选择计量模型。只返回 JSON，字段包括："
                 "model, reason, required_checks, generated_code, maas_note. "
-                "model 只能是 OLS, Logit, Panel Fixed Effects, DID, IV-2SLS, RDD 之一。"
+                "model 必须是系统目录中的正式名称之一（如 OLS, Logit, Probit, Poisson, "
+                "Panel Fixed Effects, DID, RDD, IV-2SLS, Staggered DID, Synthetic Control, "
+                "SpatialLag, DoubleML-PLR 等）。"
                 "reason、required_checks 和 maas_note 使用中文。"
+                "若提供了本地模型指南，required_checks 必须优先使用指南中的必报检验，不得发明新检验名。"
             ),
-        },
-        {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+        }
     ]
+    guide_model = str(fallback.get("model") or "").strip()
+    if guide_model:
+        guide_text = guide_context_for_llm(guide_model)
+        if guide_text:
+            messages.append({"role": "system", "content": guide_text})
+    messages.append({"role": "user", "content": json.dumps(payload, ensure_ascii=False)})
+    return messages
 
 
 def _chat_completion(config: MaasConfig, messages: list[dict[str, str]]) -> str:

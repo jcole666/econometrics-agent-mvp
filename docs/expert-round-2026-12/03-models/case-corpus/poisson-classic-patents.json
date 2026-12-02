@@ -1,0 +1,34 @@
+{
+  "id": "poisson-classic-patents",
+  "model_id": "Poisson",
+  "title": "专利/事故计数",
+  "kind": "classic_design",
+  "study": {
+    "authors": "应用计数文献常见",
+    "year": "—",
+    "question": "政策或研发如何影响专利数？"
+  },
+  "design_summary": "非负整数计数；可含控制变量。",
+  "identification": "泊松均值模型；过度分散需改 NB。",
+  "required_roles": {
+    "y": [
+      "patent",
+      "count",
+      "事故",
+      "次数"
+    ],
+    "x": [
+      "rd",
+      "subsidy"
+    ]
+  },
+  "keywords": [
+    "poisson",
+    "计数",
+    "专利",
+    "次数"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "warnings": []
+}

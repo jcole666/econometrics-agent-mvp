@@ -1,0 +1,41 @@
+{
+  "id": "panel-synthetic-mini",
+  "model_id": "Panel Fixed Effects",
+  "title": "合成迷你面板练习",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "仓库 mini_panel 练习双向 FE。"
+  },
+  "design_summary": "确认个体列与时间列后估计。",
+  "identification": "教学用面板。",
+  "required_roles": {
+    "y": "创新指数",
+    "x": [
+      "数字经济发展指数"
+    ],
+    "entity": "城市",
+    "time": "年份"
+  },
+  "keywords": [
+    "合成",
+    "面板",
+    "fe"
+  ],
+  "column_aliases": {
+    "entity": [
+      "城市",
+      "city"
+    ],
+    "time": [
+      "年份",
+      "year"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/sample-project/mini_panel.csv",
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

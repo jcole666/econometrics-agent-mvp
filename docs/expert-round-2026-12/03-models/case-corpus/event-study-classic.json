@@ -1,0 +1,40 @@
+{
+  "id": "event-study-classic",
+  "model_id": "Event Study",
+  "title": "政策动态效应路径",
+  "kind": "classic_design",
+  "study": {
+    "authors": "事件研究范式",
+    "year": "—",
+    "question": "政策前后各期效应如何演化？"
+  },
+  "design_summary": "相对政策年的 lead/lag 系数。",
+  "identification": "平行趋势于事件前。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "entity": [
+      "entity"
+    ],
+    "time": [
+      "year"
+    ],
+    "treatment": [
+      "treat"
+    ]
+  },
+  "keywords": [
+    "事件研究",
+    "event study",
+    "动态",
+    "政策"
+  ],
+  "column_aliases": {},
+  "suggested_params": {
+    "policy_period": 2020
+  },
+  "warnings": [
+    "本系统窗口简化为 [-1,0,+1]。"
+  ]
+}

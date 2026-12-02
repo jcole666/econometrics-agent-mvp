@@ -58,6 +58,39 @@ export async function saveReportPdf(report: string, question: string): Promise<s
   }
 }
 
+export async function saveReportDocx(
+  question: string,
+  fetchDocx: () => Promise<{ filename: string; content_base64: string }>
+): Promise<string> {
+  try {
+    const payload = await fetchDocx();
+    const fileName = payload.filename || `${reportFileBase(question)}.docx`;
+    if (window.workbench?.saveBinaryFile) {
+      const result = await window.workbench.saveBinaryFile({
+        fileName,
+        base64: payload.content_base64,
+        title: "导出 Word 报告"
+      });
+      return saveResultMessage(result, "Word");
+    }
+    const bytes = Uint8Array.from(atob(payload.content_base64), (char) => char.charCodeAt(0));
+    const blob = new Blob([bytes], {
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    return "Word 已导出。";
+  } catch (error) {
+    return error instanceof Error ? error.message : "Word 导出失败。";
+  }
+}
+
 /** 导出图表 PNG：桌面端走系统保存对话框，浏览器里退化为直接下载。 */
 export async function saveChartImage(fileName: string, dataUrl: string): Promise<string> {
   try {

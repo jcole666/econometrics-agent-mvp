@@ -1,0 +1,55 @@
+{
+  "id": "panel-twfe-cities",
+  "model_id": "Panel Fixed Effects",
+  "title": "城市-年双向固定效应",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "区域面板：控制城市与年份固定效应后看核心 X。"
+  },
+  "design_summary": "需要 entity + time；个体聚类标准误。",
+  "identification": "消除不随时间变的个体异质与共同时间冲击；时变混淆仍在。",
+  "required_roles": {
+    "y": "y",
+    "x": [
+      "x"
+    ],
+    "entity": "city",
+    "time": "year"
+  },
+  "keywords": [
+    "面板",
+    "固定效应",
+    "twfe",
+    "城市",
+    "年份"
+  ],
+  "column_aliases": {
+    "y": [
+      "y",
+      "gdp",
+      "创新"
+    ],
+    "x": [
+      "x",
+      "数字经济"
+    ],
+    "entity": [
+      "city",
+      "id",
+      "城市",
+      "province"
+    ],
+    "time": [
+      "year",
+      "年份",
+      "time"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

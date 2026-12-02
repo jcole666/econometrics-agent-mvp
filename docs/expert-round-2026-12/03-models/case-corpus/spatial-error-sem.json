@@ -1,0 +1,37 @@
+{
+  "id": "spatial-error-sem",
+  "model_id": "SpatialError",
+  "title": "空间误差 SEM",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "误差空间相关的横截面 SEM。"
+  },
+  "design_summary": "关注 X 有效估计；lambda 非政策溢出。",
+  "identification": "误差依赖 vs 实质依赖需对照 SAR。",
+  "required_roles": {
+    "y": "y",
+    "x": [
+      "x"
+    ]
+  },
+  "keywords": [
+    "空间误差",
+    "sem",
+    "spatial error"
+  ],
+  "column_aliases": {
+    "y": [
+      "y"
+    ],
+    "x": [
+      "x"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/03-models/spatial-error/golden/data.csv",
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

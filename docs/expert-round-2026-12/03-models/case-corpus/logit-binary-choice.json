@@ -1,0 +1,47 @@
+{
+  "id": "logit-binary-choice",
+  "model_id": "Logit",
+  "title": "二元就业/违约选择",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "劳动/信用文献常见：是否就业或是否违约的 Logit。"
+  },
+  "design_summary": "Y 为 0/1，关心发生几率方向；解释用边际效应。",
+  "identification": "关联模型；因果需另有设计。",
+  "required_roles": {
+    "y": "employed",
+    "x": [
+      "educ",
+      "age"
+    ]
+  },
+  "keywords": [
+    "logit",
+    "二分类",
+    "是否",
+    "违约",
+    "就业",
+    "概率"
+  ],
+  "column_aliases": {
+    "y": [
+      "default",
+      "employed",
+      "违约",
+      "就业",
+      "admit"
+    ],
+    "x": [
+      "educ",
+      "score",
+      "教育"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

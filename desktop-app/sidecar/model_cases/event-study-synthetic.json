@@ -1,0 +1,37 @@
+{
+  "id": "event-study-synthetic",
+  "model_id": "Event Study",
+  "title": "DID golden 事件窗",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "事件研究示范？"
+  },
+  "design_summary": "policy_period=2020。",
+  "identification": "教学。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "entity": [
+      "entity"
+    ],
+    "time": [
+      "year"
+    ],
+    "treatment": [
+      "treat"
+    ]
+  },
+  "keywords": [
+    "event study",
+    "policy_period"
+  ],
+  "column_aliases": {},
+  "suggested_params": {
+    "policy_period": 2020
+  },
+  "fixture_path": "docs/expert-round-2026-12/03-models/did/golden/data.csv",
+  "warnings": []
+}

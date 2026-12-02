@@ -1,0 +1,50 @@
+{
+  "id": "ols-classic-wages",
+  "model_id": "OLS",
+  "title": "工资方程基准回归",
+  "kind": "classic_design",
+  "study": {
+    "authors": "Mincer 传统",
+    "year": "—",
+    "question": "教育与经验如何与收入相关？"
+  },
+  "design_summary": "横截面或短面板中的 Mincer 式工资方程；控制可观测人力资本。",
+  "identification": "条件相关/基准；非因果承诺 unless 另有设计。",
+  "required_roles": {
+    "y": [
+      "wage",
+      "income",
+      "工资",
+      "收入"
+    ],
+    "x": [
+      "edu",
+      "exper",
+      "教育",
+      "experience"
+    ]
+  },
+  "keywords": [
+    "工资",
+    "收入",
+    "教育",
+    "ols",
+    "基准",
+    "相关"
+  ],
+  "column_aliases": {
+    "wage": [
+      "income",
+      "earnings",
+      "工资"
+    ],
+    "edu": [
+      "education",
+      "教育"
+    ]
+  },
+  "suggested_params": {},
+  "warnings": [
+    "经典设计复述；系数须由真实估计给出。"
+  ]
+}

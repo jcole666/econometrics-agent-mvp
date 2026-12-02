@@ -1,0 +1,40 @@
+{
+  "id": "dml-irm-binary",
+  "model_id": "DoubleML-IRM",
+  "title": "二元处理 IRM-DML",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "交互回归设定下的 DML，处理须 0/1。"
+  },
+  "design_summary": "二元 treatment + 控制；报告共同支撑。",
+  "identification": "条件独立 + 重叠。",
+  "required_roles": {
+    "y": "y",
+    "treatment": "d",
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "doubleml",
+    "irm",
+    "交互",
+    "二元处理"
+  ],
+  "column_aliases": {
+    "treatment": [
+      "d",
+      "treat"
+    ],
+    "y": [
+      "y"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/03-models/doubleml-irm/golden/data.csv",
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

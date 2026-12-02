@@ -1,0 +1,32 @@
+{
+  "id": "logit-synthetic-probit-csv",
+  "model_id": "Logit",
+  "title": "与 Probit golden 列结构兼容的练习",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "二元 y 如何随 x 变？"
+  },
+  "design_summary": "复用 probit golden 列名作 Logit 对照。",
+  "identification": "教学演示。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "logit",
+    "二分类",
+    "y"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/03-models/probit/golden/data.csv",
+  "warnings": [
+    "Logit/Probit 方向应对照而非比系数大小。"
+  ]
+}

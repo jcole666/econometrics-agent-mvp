@@ -23,6 +23,9 @@ interface DraftRow {
   description: string;
   type: VariableSemanticType;
   unit: string;
+  priceBasis: string;
+  statBasis: string;
+  populationBasis: string;
   valueLabels: string;
 }
 
@@ -65,6 +68,9 @@ export function VariableDictionaryPanel({ columns, dictionary, busy, notice, onI
         description: entry?.description ?? "",
         type: entry?.type ?? "unknown",
         unit: entry?.unit ?? "",
+        priceBasis: entry?.price_basis ?? "",
+        statBasis: entry?.stat_basis ?? "",
+        populationBasis: entry?.population_basis ?? "",
         valueLabels: labelsToText(entry?.value_labels)
       };
     }
@@ -90,6 +96,9 @@ export function VariableDictionaryPanel({ columns, dictionary, busy, notice, onI
       if (row.description.trim() !== (entry?.description ?? "")) after.description = row.description.trim();
       if (row.type !== (entry?.type ?? "unknown")) after.type = row.type;
       if (row.unit.trim() !== (entry?.unit ?? "")) after.unit = row.unit.trim();
+      if (row.priceBasis.trim() !== (entry?.price_basis ?? "")) after.price_basis = row.priceBasis.trim();
+      if (row.statBasis.trim() !== (entry?.stat_basis ?? "")) after.stat_basis = row.statBasis.trim();
+      if (row.populationBasis.trim() !== (entry?.population_basis ?? "")) after.population_basis = row.populationBasis.trim();
       if (row.valueLabels.trim() !== labelsToText(entry?.value_labels).trim()) {
         after.value_labels = textToLabels(row.valueLabels);
       }
@@ -257,6 +266,14 @@ export function VariableDictionaryPanel({ columns, dictionary, busy, notice, onI
                     />
                   </label>
                 ) : null}
+                <div className="vdict-unit-line">
+                  <span className={`vdict-unit-badge${unitDisplay(entry) === "待核" ? " is-pending" : ""}`}>
+                    单位：{unitDisplay(entry)}
+                  </span>
+                  {entry?.unit_source && entry.unit_source !== "none" ? (
+                    <span className="note">来源 {sourceLabel(entry.unit_source)}</span>
+                  ) : null}
+                </div>
                 {showAdvanced ? (
                   <div className="vdict-card-extra">
                     <label className="vdict-field">
@@ -264,8 +281,35 @@ export function VariableDictionaryPanel({ columns, dictionary, busy, notice, onI
                       <input
                         className="vdict-input"
                         value={row.unit}
-                        placeholder="无"
+                        placeholder="未确认显示待核"
                         onChange={(event) => updateRow(column.name, { unit: event.target.value })}
+                      />
+                    </label>
+                    <label className="vdict-field">
+                      <span>价格口径</span>
+                      <input
+                        className="vdict-input"
+                        value={row.priceBasis}
+                        placeholder="current/constant/na"
+                        onChange={(event) => updateRow(column.name, { priceBasis: event.target.value })}
+                      />
+                    </label>
+                    <label className="vdict-field">
+                      <span>统计口径</span>
+                      <input
+                        className="vdict-input"
+                        value={row.statBasis}
+                        placeholder="total/per_capita/index/rate"
+                        onChange={(event) => updateRow(column.name, { statBasis: event.target.value })}
+                      />
+                    </label>
+                    <label className="vdict-field">
+                      <span>人口口径</span>
+                      <input
+                        className="vdict-input"
+                        value={row.populationBasis}
+                        placeholder="resident/hukou/na"
+                        onChange={(event) => updateRow(column.name, { populationBasis: event.target.value })}
                       />
                     </label>
                     <label className="vdict-field">
@@ -349,7 +393,28 @@ export function VariableDictionaryPanel({ columns, dictionary, busy, notice, onI
 }
 
 function emptyRow(): DraftRow {
-  return { label: "", description: "", type: "unknown", unit: "", valueLabels: "" };
+  return {
+    label: "",
+    description: "",
+    type: "unknown",
+    unit: "",
+    priceBasis: "",
+    statBasis: "",
+    populationBasis: "",
+    valueLabels: ""
+  };
+}
+
+function unitDisplay(entry: { unit?: string | null; confirmed?: boolean } | undefined): string {
+  if (!entry?.confirmed || !(entry.unit || "").trim()) return "待核";
+  return entry.unit!.trim();
+}
+
+function sourceLabel(source: string): string {
+  if (source === "rule") return "规则推断";
+  if (source === "model") return "模型推断";
+  if (source === "user") return "用户确认";
+  return source;
 }
 
 function labelsToText(labels: Record<string, string> | null | undefined): string {

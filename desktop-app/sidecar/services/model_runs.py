@@ -39,6 +39,9 @@ CONFIG_LABELS = {
 
 def create_run(request: ModelRunCreateRequest) -> ModelRunRecord:
     record = ModelRunRecord(
+        checkpoint_id=request.checkpoint_id,
+        batch_id=request.batch_id,
+        spec_id=request.spec_id,
         version_id="v001",
         parent_id=request.parent_id,
         research_question=request.research_question,

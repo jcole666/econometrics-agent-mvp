@@ -22,6 +22,35 @@ function PythonVersion($python) {
     return [version]$version
 }
 
+function Resolve-SystemPython {
+    if ($env:WORKBENCH_PYTHON -and (Test-Path -LiteralPath $env:WORKBENCH_PYTHON)) {
+        $version = PythonVersion $env:WORKBENCH_PYTHON
+        if ($version -and $version -ge [version]"3.10") {
+            return $env:WORKBENCH_PYTHON
+        }
+    }
+    foreach ($launcher in @("py", "python", "python3")) {
+        if ($launcher -eq "py") {
+            try {
+                $exe = & py -3.11 -c "import sys; print(sys.executable)" 2>$null
+                if ($LASTEXITCODE -eq 0 -and $exe) { return $exe.Trim() }
+            } catch {}
+            try {
+                $exe = & py -3 -c "import sys; print(sys.executable)" 2>$null
+                if ($LASTEXITCODE -eq 0 -and $exe) { return $exe.Trim() }
+            } catch {}
+            continue
+        }
+        $cmd = Get-Command $launcher -ErrorAction SilentlyContinue
+        if (-not $cmd) { continue }
+        $version = PythonVersion $cmd.Source
+        if ($version -and $version -ge [version]"3.10") {
+            return $cmd.Source
+        }
+    }
+    throw "Python 3.10+ not found. Install Python or set WORKBENCH_PYTHON."
+}
+
 function PickPython {
     $candidates = @()
     if ($env:WORKBENCH_PYTHON) {
@@ -40,11 +69,22 @@ function PickPython {
         }
     }
 
-    throw "Python 3.10+ venv not found. Set WORKBENCH_PYTHON to a suitable python.exe."
+    $systemPython = Resolve-SystemPython
+    $venvPath = Join-Path $repoRoot ".venv"
+    Write-Host "Creating venv for sidecar build: $venvPath"
+    & $systemPython -m venv $venvPath
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to create venv at $venvPath"
+    }
+    $python = Join-Path $venvPath "Scripts\python.exe"
+    if (-not (Test-Path -LiteralPath $python)) {
+        throw "venv python missing: $python"
+    }
+    return $python
 }
 
 if (Test-Path -LiteralPath $target) {
-    throw "sidecar-dist\econometrics-sidecar already exists. Move it aside or delete it manually before rebuilding."
+    throw "sidecar-dist\econometrics-sidecar already exists. Move it aside, or from package-windows.ps1 use -RebuildSidecar -ForceRebuild."
 }
 
 $python = PickPython

@@ -1,0 +1,35 @@
+{
+  "id": "logit-classic-female-labor",
+  "model_id": "Logit",
+  "title": "女性劳动参与二元结局",
+  "kind": "classic_design",
+  "study": {
+    "authors": "教科书常见设定",
+    "year": "—",
+    "question": "特征如何影响劳动参与？"
+  },
+  "design_summary": "0/1 劳动参与；控制家庭与人力资本。",
+  "identification": "相关几率；边际效应需另算。",
+  "required_roles": {
+    "y": [
+      "work",
+      "employ",
+      "参与",
+      "in_labor"
+    ],
+    "x": [
+      "kids",
+      "age",
+      "收入预期"
+    ]
+  },
+  "keywords": [
+    "logit",
+    "二元",
+    "劳动参与",
+    "概率"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "warnings": []
+}

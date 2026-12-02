@@ -1,0 +1,46 @@
+{
+  "id": "rdd-classic-lee",
+  "model_id": "RDD",
+  "title": "美国众议员选举得票率断点（设计复述）",
+  "kind": "classic_design",
+  "study": {
+    "authors": "Lee",
+    "year": "2008",
+    "question": "赢得选举是否影响后续得票？"
+  },
+  "design_summary": "running=选举得票率 margin，cutoff=0 决定现任优势。",
+  "identification": "局部随机化；带宽与操纵检验关键。",
+  "required_roles": {
+    "y": [
+      "vote",
+      "outcome"
+    ],
+    "running": [
+      "margin",
+      "score",
+      "得票",
+      "running"
+    ]
+  },
+  "keywords": [
+    "断点",
+    "rdd",
+    "选举",
+    "阈值",
+    "cutoff",
+    "lee"
+  ],
+  "column_aliases": {
+    "running": [
+      "running",
+      "score",
+      "margin"
+    ]
+  },
+  "suggested_params": {
+    "cutoff": 0.0
+  },
+  "warnings": [
+    "不复述文献点估计。"
+  ]
+}

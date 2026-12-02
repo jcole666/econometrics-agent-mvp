@@ -85,7 +85,7 @@ def test_disabled_llm_config_uses_rules() -> None:
     assert any("固定效应" in item for item in body["required_checks"])
 
 
-def test_chat_requires_model_config() -> None:
+def test_chat_offline_fallback_without_model_config() -> None:
     response = client.post(
         "/chat",
         json={
@@ -98,9 +98,50 @@ def test_chat_requires_model_config() -> None:
 
     assert response.status_code == 200
     body = response.json()
-    assert body["provider"] == "model_error"
-    assert "API Key" in body["reply"]
-    assert "请求地址" in body["reply"]
+    assert body["provider"] == "local-fallback"
+    assert "本地" in body["reply"]
+    assert body["actions"] == []
+
+
+def test_chat_offline_command_emits_actions() -> None:
+    response = client.post(
+        "/chat",
+        json={
+            "message": "把创新指数设为 Y，并推荐模型",
+            "history": [],
+            "context": {"data_columns": ["创新指数", "数字经济发展指数"]},
+            "llm_config": {"enabled": False},
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["provider"] == "local-fallback"
+    types = [item["type"] for item in body["actions"]]
+    assert "set_dependent" in types
+    assert "recommend_model" in types
+
+
+def test_chat_offline_uses_project_memory_context() -> None:
+    response = client.post(
+        "/chat",
+        json={
+            "message": "现在进度怎么样？",
+            "history": [],
+            "context": {
+                "data_columns": ["创新指数"],
+                "recommended_model": "OLS",
+                "project_memory": {"head_run_id": "run-1", "recent_runs": ["run-1"]},
+                "missing_checks": ["残差诊断"],
+            },
+            "llm_config": {"enabled": False},
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["provider"] == "local-fallback"
+    assert "run-1" in body["reply"] or "OLS" in body["reply"]
 
 
 def test_chat_context_keeps_analysis_fields() -> None:
@@ -165,7 +206,7 @@ def test_panel_fixed_effects_runner_returns_coefficients() -> None:
     assert any("固定效应" in item for item in body["warnings"])
 
 
-def test_unsupported_complex_model_returns_code_template() -> None:
+def test_rdd_now_executes_locally() -> None:
     with SAMPLE_PATH.open("rb") as handle:
         response = client.post(
             "/run-model",
@@ -173,9 +214,29 @@ def test_unsupported_complex_model_returns_code_template() -> None:
             data={
                 "model_type": "RDD",
                 "dependent_variable": "创新指数",
-                "independent_variables": "数字经济发展指数,人力资本",
+                "independent_variables": "人力资本",
                 "running_variable": "数字经济发展指数",
-                "cutoff": "3.5",
+                "cutoff": "70",
+            },
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["success"] is True
+    assert body["execution_status"] == "executed"
+    assert body["results"] is not None
+    assert any(item["variable"] == "above" for item in body["results"]["coefficients"])
+
+
+def test_planned_model_still_returns_template() -> None:
+    with SAMPLE_PATH.open("rb") as handle:
+        response = client.post(
+            "/run-model",
+            files={"file": ("sample_city_panel.csv", handle, "text/csv")},
+            data={
+                "model_type": "NotInCatalogModel",
+                "dependent_variable": "创新指数",
+                "independent_variables": "数字经济发展指数",
             },
         )
 
@@ -183,9 +244,7 @@ def test_unsupported_complex_model_returns_code_template() -> None:
     body = response.json()
     assert body["success"] is False
     assert body["execution_status"] == "planned"
-    assert "还不能直接估计 RDD" in body["error"]
-    assert "CUTOFF = 3.5" in body["code_template"]
-    assert body["results"] is None
+    assert body["code_template"]
 
 
 def test_supported_model_reports_executed_status() -> None:

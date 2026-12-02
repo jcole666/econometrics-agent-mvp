@@ -1,0 +1,44 @@
+{
+  "id": "staggered-did-adoption",
+  "model_id": "Staggered DID",
+  "title": "异质性采纳年交错 DID",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "州/城市不同年份采纳政策时的交错差分。"
+  },
+  "design_summary": "treatment 列=各行采纳年；避免简单 TWFE 负权重陷阱的教学提示。",
+  "identification": "需要采纳时间变异；本系统为简化实现。",
+  "required_roles": {
+    "y": "y",
+    "entity": "id",
+    "time": "year",
+    "treatment": "adopt_year"
+  },
+  "keywords": [
+    "staggered",
+    "交错",
+    "采纳年",
+    "异质性处理"
+  ],
+  "column_aliases": {
+    "treatment": [
+      "adopt",
+      "adoption",
+      "采纳",
+      "cohort"
+    ],
+    "time": [
+      "year"
+    ],
+    "entity": [
+      "id"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": null,
+  "warnings": [
+    "简化交错 DID：结果中的 warnings 需写入报告。"
+  ]
+}

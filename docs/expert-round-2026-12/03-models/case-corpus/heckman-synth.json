@@ -1,0 +1,38 @@
+{
+  "id": "heckman-synth",
+  "model_id": "Heckman",
+  "title": "合成 Heckman 练习",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "selection 列练习。"
+  },
+  "design_summary": "selection_column 0/1。",
+  "identification": "两步 Mills。",
+  "required_roles": {
+    "y": "y",
+    "x": [
+      "x"
+    ],
+    "selection": "selected"
+  },
+  "keywords": [
+    "heckman",
+    "样本选择",
+    "mills"
+  ],
+  "column_aliases": {
+    "selection": [
+      "select",
+      "selected",
+      "working",
+      "参与"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "id": "heckman-synthetic",
+  "model_id": "Heckman",
+  "title": "选择列=x2 练习",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "Heckman 两步？"
+  },
+  "design_summary": "x2 充当 0/1 selection。",
+  "identification": "教学。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "x": [
+      "x1"
+    ],
+    "selection": [
+      "x2"
+    ]
+  },
+  "keywords": [
+    "heckman",
+    "selection"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/03-models/did/golden/data.csv",
+  "warnings": []
+}

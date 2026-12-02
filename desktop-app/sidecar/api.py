@@ -9,15 +9,28 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
+import base64
+import io
+
 from sidecar.schemas import (
+    BatchCompareRequest,
+    BatchCreateRequest,
+    BatchRecord,
     ChatRequest,
     ChatResponse,
+    CheckpointCreateRequest,
+    CheckpointRecord,
+    CaseDetailResponse,
+    CaseMatchRequest,
+    CaseMatchResponse,
     InferVariablesRequest,
     InferVariablesResponse,
+    IvIdentifyRequest,
     ModelRecommendation,
     ModelRequest,
     ReportRequest,
     ReportResponse,
+    RddScanRequest,
     RunModelResponse,
     ScatterResponse,
     CorrHeatmapResponse,
@@ -40,12 +53,30 @@ from sidecar.schemas import (
     VariableDictionary,
 )
 from sidecar.services.chat_service import chat_with_agent
+from sidecar.services.checkpoint_batch import (
+    build_version_graph,
+    compare_batch,
+    create_checkpoint,
+    export_batch,
+    find_batch,
+    get_batch,
+    get_checkpoint,
+    list_checkpoints,
+    submit_batch,
+)
 from sidecar.services.code_generator import generate_code
 from sidecar.services.data_io import read_upload_dataframe
 from sidecar.services.data_profile import profile_dataframe
+from sidecar.services.did_skill import run_did_identification
+from sidecar.services.iv_skill import run_iv_identification
+from sidecar.services.rdd_skill import run_rdd_identification
 from sidecar.services.maas_client import MaasUnavailable, get_maas_recommendation, get_maas_status, llm_provider_name
+from sidecar.services.model_catalog import catalog_payload
 from sidecar.services.model_explainer import explain_model
+from sidecar.services.case_match_rag import get_case, match_cases, merge_apply_with_infer
+from sidecar.services.model_guide_rag import retrieve_model_guide
 from sidecar.services.model_runner import run_model
+from sidecar.services.rdd_scan import scan_rdd_candidates
 from sidecar.services.model_runs import (
     attach_explanation,
     compare_runs,
@@ -152,7 +183,40 @@ def sample_data() -> FileResponse:
 
 @app.post("/infer-variables", response_model=InferVariablesResponse)
 def infer_variables_endpoint(request: InferVariablesRequest) -> InferVariablesResponse:
-    return infer_variables(request)
+    result = infer_variables(request)
+    if request.merge_case_match:
+        column_names = [column.name for column in request.columns]
+        matched = match_cases(
+            request.research_question,
+            column_names,
+            model_id=request.model_id,
+            structure_hints=request.structure_hints,
+        )
+        payload = matched.get("apply_payload")
+        if isinstance(payload, dict):
+            result = merge_apply_with_infer(payload, result)
+    return result
+
+
+@app.post("/cases/match", response_model=CaseMatchResponse)
+def cases_match_endpoint(request: CaseMatchRequest) -> CaseMatchResponse:
+    raw = match_cases(
+        request.research_question,
+        request.columns,
+        model_id=request.model_id,
+        structure_hints=request.structure_hints,
+        top_k=request.top_k,
+        case_id=request.case_id,
+    )
+    return CaseMatchResponse(**raw)
+
+
+@app.get("/cases/{case_id}", response_model=CaseDetailResponse)
+def cases_get_endpoint(case_id: str) -> CaseDetailResponse:
+    card = get_case(case_id)
+    if card is None:
+        return CaseDetailResponse(status="not_found", case=None, message="未找到该案例卡片。")
+    return CaseDetailResponse(status="ok", case=card, message=None)
 
 
 @app.post("/variable-dict/infer", response_model=VariableDictInferResponse)
@@ -190,13 +254,194 @@ def variable_dict_get(dataset_id: str, dataset_hash: str | None = None) -> Varia
     return dictionary
 
 
+@app.get("/models/catalog")
+def models_catalog() -> dict:
+    """返回可估计与规划中的计量模型目录。"""
+    return catalog_payload()
+
+
+@app.get("/models/guide/{model_id}")
+def models_guide(model_id: str) -> dict:
+    """选定模型后的本地资料检索（轻量 RAG），找不到不编造。"""
+    return retrieve_model_guide(model_id)
+
+
+@app.post("/checkpoints", response_model=CheckpointRecord)
+def create_checkpoint_endpoint(request: CheckpointCreateRequest) -> CheckpointRecord:
+    return create_checkpoint(
+        project_id=request.project_id or request.dataset_id,
+        dataset_id=request.dataset_id,
+        dataset_hash=request.dataset_hash,
+        dictionary_version=request.dictionary_version,
+        dictionary_snapshot=request.dictionary_snapshot,
+        research_question=request.research_question,
+        model_defaults=request.model_defaults,
+    )
+
+
+@app.get("/checkpoints")
+def list_checkpoints_endpoint(dataset_id: str) -> dict:
+    items = list_checkpoints(dataset_id)
+    return {"checkpoints": [item.model_dump(mode="json") for item in items]}
+
+
+@app.get("/version-graph")
+def version_graph_endpoint(dataset_id: str) -> dict:
+    return build_version_graph(dataset_id)
+
+
+@app.get("/checkpoints/{checkpoint_id}", response_model=CheckpointRecord)
+def get_checkpoint_endpoint(checkpoint_id: str, dataset_id: str) -> CheckpointRecord:
+    record = get_checkpoint(dataset_id, checkpoint_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="检查点不存在。")
+    return record
+
+
+@app.post("/batches", response_model=BatchRecord)
+async def create_batch_endpoint(
+    request: Request,
+    file: UploadFile | None = File(None),
+    checkpoint_id: str | None = Form(None),
+    intent: str | None = Form(None),
+    specs_json: str | None = Form(None),
+) -> BatchRecord:
+    content_type = (request.headers.get("content-type") or "").lower()
+    df: pd.DataFrame | None = None
+    if "application/json" in content_type:
+        body = BatchCreateRequest.model_validate(await request.json())
+        checkpoint_id = body.checkpoint_id
+        intent = body.intent
+        specs = body.specs
+        if body.dataset_csv_base64:
+            raw = base64.b64decode(body.dataset_csv_base64)
+            df = pd.read_csv(io.BytesIO(raw))
+    else:
+        if not checkpoint_id or not intent or not specs_json:
+            raise HTTPException(status_code=400, detail="batch 需要 checkpoint_id、intent、specs_json。")
+        import json as _json
+
+        specs = _json.loads(specs_json)
+        if file is not None:
+            df = await read_upload_dataframe(file)
+    if df is None:
+        raise HTTPException(status_code=400, detail="batch 需要上传数据文件或提供 dataset_csv_base64。")
+    try:
+        return submit_batch(checkpoint_id=checkpoint_id, intent=intent, specs=specs, df=df)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/batches/{batch_id}", response_model=BatchRecord)
+def get_batch_endpoint(batch_id: str, dataset_id: str | None = None) -> BatchRecord:
+    record = get_batch(dataset_id, batch_id) if dataset_id else find_batch(batch_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="批次不存在。")
+    return record
+
+
+@app.post("/batches/{batch_id}/compare")
+def compare_batch_endpoint(batch_id: str, request: BatchCompareRequest, dataset_id: str | None = None) -> dict:
+    batch = get_batch(dataset_id, batch_id) if dataset_id else find_batch(batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="批次不存在。")
+    return compare_batch(batch, request.spec_ids or None)
+
+
+@app.post("/checkpoints/{checkpoint_id}/rerun", response_model=BatchRecord)
+async def rerun_checkpoint_endpoint(
+    checkpoint_id: str,
+    file: UploadFile = File(...),
+    intent: str = Form(...),
+    specs_json: str = Form(...),
+) -> BatchRecord:
+    import json as _json
+
+    df = await read_upload_dataframe(file)
+    try:
+        return submit_batch(checkpoint_id=checkpoint_id, intent=intent, specs=_json.loads(specs_json), df=df)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/batches/{batch_id}/export")
+def export_batch_endpoint(batch_id: str, dataset_id: str | None = None, format: str = "json") -> dict:
+    if format != "json":
+        raise HTTPException(status_code=400, detail="本轮仅支持 format=json。")
+    batch = get_batch(dataset_id, batch_id) if dataset_id else find_batch(batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="批次不存在。")
+    return export_batch(batch)
+
+
+@app.post("/rdd/scan")
+async def rdd_scan_endpoint(
+    file: UploadFile = File(...),
+    y: str = Form(...),
+    columns: str = Form(""),
+    alpha: float = Form(0.05),
+    min_side_n: int = Form(20),
+    bandwidth: float | None = Form(None),
+) -> dict:
+    try:
+        df = await read_upload_dataframe(file)
+        cols = [item.strip() for item in columns.split(",") if item.strip()] or None
+        return scan_rdd_candidates(df, y_column=y, columns=cols, alpha=alpha, min_side_n=min_side_n, bandwidth=bandwidth)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/skills/iv-identify")
+def iv_identify_endpoint(request: IvIdentifyRequest) -> dict:
+    return run_iv_identification(
+        research_question=request.research_question,
+        candidate_variables=request.candidate_variables,
+        context=request.context,
+    )
+
+
+@app.post("/skills/did-identify")
+def did_identify_endpoint(request: IvIdentifyRequest) -> dict:
+    return run_did_identification(
+        research_question=request.research_question,
+        candidate_variables=request.candidate_variables,
+        context=request.context,
+    )
+
+
+@app.post("/skills/rdd-identify")
+def rdd_identify_endpoint(request: IvIdentifyRequest) -> dict:
+    return run_rdd_identification(
+        research_question=request.research_question,
+        candidate_variables=request.candidate_variables,
+        context=request.context,
+    )
+
+
 @app.post("/recommend-model", response_model=ModelRecommendation)
 def recommend_model(request: ModelRequest) -> ModelRecommendation:
+    from sidecar.services.case_match_rag import format_cases_for_llm, match_cases
+
     model, reason, checks = select_model(request)
+    matched = match_cases(
+        research_question=request.research_question,
+        columns=list(request.columns or []),
+        model_id=None,
+        top_k=3,
+        structure_hints={
+            "panel_hint": bool(request.entity_column and request.time_column),
+        },
+    )
+    top_cases = matched.get("matches") or []
+    # 案例相似度只喂给 LLM，不写入用户可见的 reason 文案
+    llm_reason = reason
+    case_note = format_cases_for_llm(top_cases) if top_cases else ""
+    if case_note:
+        llm_reason = f"{reason}\n\n{case_note}"
     code = generate_code(model, request)
 
     try:
-        maas_result = get_maas_recommendation(request, model, reason, checks, code)
+        maas_result = get_maas_recommendation(request, model, llm_reason, checks, code)
         return ModelRecommendation(
             model=maas_result.model,
             reason=maas_result.reason,
@@ -232,6 +477,11 @@ async def run_model_endpoint(
     policy_period: float | None = Form(None),
     cutoff: float | None = Form(None),
     bandwidth: float | None = Form(None),
+    selection_column: str | None = Form(None),
+    quantile: float | None = Form(None),
+    spatial_weights_json: str | None = Form(None),
+    doubleml_learner: str | None = Form(None),
+    doubleml_n_folds: int | None = Form(None),
 ) -> RunModelResponse:
     try:
         df = await read_upload_dataframe(file)
@@ -239,6 +489,19 @@ async def run_model_endpoint(
         return RunModelResponse(model_type=model_type, success=False, error=str(exc))
 
     xs = [item.strip() for item in independent_variables.split(",") if item.strip()]
+    spatial_weights = None
+    if spatial_weights_json and spatial_weights_json.strip():
+        import json as _json
+
+        try:
+            spatial_weights = _json.loads(spatial_weights_json)
+        except Exception as exc:
+            return RunModelResponse(
+                model_type=model_type,
+                success=False,
+                execution_status="failed",
+                error=f"spatial_weights_json 不是合法 JSON：{exc}",
+            )
     return run_model(
         df=df,
         model_type=model_type,
@@ -252,6 +515,11 @@ async def run_model_endpoint(
         policy_period=policy_period,
         cutoff=cutoff,
         bandwidth=bandwidth,
+        selection_column=selection_column,
+        quantile=quantile,
+        spatial_weights=spatial_weights,
+        doubleml_learner=doubleml_learner,
+        doubleml_n_folds=doubleml_n_folds,
     )
 
 
@@ -393,6 +661,28 @@ def attach_model_explanation_endpoint(
 @app.post("/chat", response_model=ChatResponse)
 def chat(request: ChatRequest) -> ChatResponse:
     return chat_with_agent(request)
+
+
+@app.post("/export-report-docx")
+def export_report_docx(request: ReportRequest) -> dict:
+    import base64
+
+    from sidecar.services.docx_export import markdown_to_docx_bytes
+    from sidecar.services.report_generator import generate_markdown_report
+
+    # 若前端已有完整报告 markdown（放在 inference_notes 且以标题开头），直接导出；否则模板生成。
+    notes = (request.inference_notes or "").strip()
+    if notes.startswith("#"):
+        markdown = notes
+    else:
+        markdown = generate_markdown_report(request).markdown
+    payload = markdown_to_docx_bytes(markdown, title=request.research_question or "分析报告")
+    safe_name = (request.research_question or "分析报告").strip()[:18] or "分析报告"
+    return {
+        "filename": f"{safe_name}.docx",
+        "content_base64": base64.b64encode(payload).decode("ascii"),
+        "markdown": markdown,
+    }
 
 
 @app.post("/generate-report", response_model=ReportResponse)

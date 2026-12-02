@@ -1,0 +1,4 @@
+{
+  "query_model": "TotallyFakeModel",
+  "expect_status": "not_found"
+}

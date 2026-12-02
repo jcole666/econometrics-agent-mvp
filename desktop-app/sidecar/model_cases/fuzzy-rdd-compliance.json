@@ -1,0 +1,44 @@
+{
+  "id": "fuzzy-rdd-compliance",
+  "model_id": "Fuzzy RDD",
+  "title": "资格线不完全遵从模糊断点",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "奖学金/贷款资格线改变处理概率而非确定性处理。"
+  },
+  "design_summary": "running + cutoff + 实际 treatment；above 作 IV。",
+  "identification": "Wald/IV：结果跳跃÷处理概率跳跃。",
+  "required_roles": {
+    "y": "y",
+    "running": "score",
+    "treatment": "received"
+  },
+  "keywords": [
+    "fuzzy",
+    "模糊断点",
+    "遵从",
+    "资格线"
+  ],
+  "column_aliases": {
+    "running": [
+      "score",
+      "running",
+      "分数"
+    ],
+    "treatment": [
+      "treat",
+      "received",
+      "处理"
+    ]
+  },
+  "suggested_params": {
+    "cutoff_hint": "资格阈值",
+    "bandwidth_hint": "局部窗口"
+  },
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

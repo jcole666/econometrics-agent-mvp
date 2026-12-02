@@ -1,0 +1,35 @@
+{
+  "id": "dml-irm-synth",
+  "model_id": "DoubleML-IRM",
+  "title": "合成 DoubleML-IRM",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "doubleml-irm golden。"
+  },
+  "design_summary": "二元处理 IRM。",
+  "identification": "重叠假设。",
+  "required_roles": {
+    "y": "y",
+    "treatment": "d",
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "irm",
+    "dml"
+  ],
+  "column_aliases": {
+    "treatment": [
+      "d",
+      "treat"
+    ]
+  },
+  "fixture_path": "docs/expert-round-2026-12/03-models/doubleml-irm/golden/data.csv",
+  "suggested_params": {},
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

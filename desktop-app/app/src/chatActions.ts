@@ -9,7 +9,13 @@ export type ChatActionType =
   | "set_treatment"
   | "set_running"
   | "set_instrument"
+  | "set_selection"
+  | "set_policy_period"
+  | "set_quantile"
+  | "set_cutoff"
+  | "set_bandwidth"
   | "set_model"
+  | "match_cases"
   | "goto_step"
   | "run_profile"
   | "infer_dictionary"
@@ -34,7 +40,13 @@ const ACTION_TYPES = new Set<string>([
   "set_treatment",
   "set_running",
   "set_instrument",
+  "set_selection",
+  "set_policy_period",
+  "set_quantile",
+  "set_cutoff",
+  "set_bandwidth",
   "set_model",
+  "match_cases",
   "goto_step",
   "run_profile",
   "infer_dictionary",
@@ -76,7 +88,13 @@ export function actionSummary(actions: ChatAction[]): string {
     set_treatment: "设置处理列",
     set_running: "设置断点变量",
     set_instrument: "设置工具变量",
+    set_selection: "设置选择列",
+    set_policy_period: "设置政策时点",
+    set_quantile: "设置分位数",
+    set_cutoff: "设置断点",
+    set_bandwidth: "设置带宽",
     set_model: "切换模型",
+    match_cases: "匹配教学案例",
     goto_step: "跳转步骤",
     run_profile: "生成字段画像",
     infer_dictionary: "推断字段含义",

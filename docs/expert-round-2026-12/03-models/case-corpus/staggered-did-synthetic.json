@@ -1,0 +1,34 @@
+{
+  "id": "staggered-did-synthetic",
+  "model_id": "Staggered DID",
+  "title": "交错列=did golden treat",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "交错 DID 跑通？"
+  },
+  "design_summary": "treat 列作组别示教。",
+  "identification": "教学。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "entity": [
+      "entity"
+    ],
+    "time": [
+      "year"
+    ],
+    "treatment": [
+      "treat"
+    ]
+  },
+  "keywords": [
+    "staggered did"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/03-models/did/golden/data.csv",
+  "warnings": []
+}

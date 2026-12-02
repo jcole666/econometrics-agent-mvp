@@ -1,0 +1,39 @@
+{
+  "id": "spatial-lag-spillover",
+  "model_id": "SpatialLag",
+  "title": "邻接溢出 SAR",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "横截面地区结果依赖邻居结果。"
+  },
+  "design_summary": "用户权重矩阵 + SAR；本轮不做面板空间。",
+  "identification": "权重外生假设关键。",
+  "required_roles": {
+    "y": "y",
+    "x": [
+      "x"
+    ]
+  },
+  "keywords": [
+    "空间滞后",
+    "sar",
+    "溢出",
+    "邻接"
+  ],
+  "column_aliases": {
+    "y": [
+      "y",
+      "gdp"
+    ],
+    "x": [
+      "x"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/03-models/spatial-lag/golden/data.csv",
+  "warnings": [
+    "必须提供权重；系统不发明邻居。"
+  ]
+}

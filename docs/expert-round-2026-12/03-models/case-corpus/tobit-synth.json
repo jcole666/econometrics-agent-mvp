@@ -1,0 +1,36 @@
+{
+  "id": "tobit-synth",
+  "model_id": "Tobit",
+  "title": "合成 Tobit 练习",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "左归并连续 Y。"
+  },
+  "design_summary": "归并点默认 0。",
+  "identification": "Tobit MLE。",
+  "required_roles": {
+    "y": "y",
+    "x": [
+      "x"
+    ]
+  },
+  "keywords": [
+    "tobit",
+    "归并",
+    "删失"
+  ],
+  "column_aliases": {
+    "y": [
+      "y",
+      "hours",
+      "支出"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

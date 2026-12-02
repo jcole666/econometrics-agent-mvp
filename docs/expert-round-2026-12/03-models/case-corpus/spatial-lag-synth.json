@@ -1,0 +1,33 @@
+{
+  "id": "spatial-lag-synth",
+  "model_id": "SpatialLag",
+  "title": "合成 SAR golden",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "spatial-lag golden。"
+  },
+  "design_summary": "需权重边表。",
+  "identification": "横截面 SAR。",
+  "required_roles": {
+    "y": "y",
+    "x": [
+      "x"
+    ]
+  },
+  "keywords": [
+    "sar",
+    "空间滞后"
+  ],
+  "column_aliases": {
+    "y": [
+      "y"
+    ]
+  },
+  "fixture_path": "docs/expert-round-2026-12/03-models/spatial-lag/golden/data.csv",
+  "suggested_params": {},
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

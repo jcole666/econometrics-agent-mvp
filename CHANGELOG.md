@@ -2,6 +2,45 @@
 
 本项目从 v0.7.0 开始记录变更。版本号遵循语义化版本：主版本用于不兼容变更，次版本用于功能或行为变更，修订版本用于修复。
 
+## 0.10.3 — 工程打磨（拆分 / CI / 离线聊天 / 打包）
+
+- 前端拆分：`resultFormatters` / `researchPath` / `modelOptions` / `modelWorkflow`，以及 `WorkbenchChrome`、`DataStepViews`、`ModelPathViews`、`AnalysisFlow`、`AnalysisSteps`；`RunResultPanel` 共用 formatters。
+- CI：前端 job 增加 `npm run test` 与版本图边语义脚本。
+- 聊天无 Key fallback：skill 优先；UI 配置不全时可用环境变量 Key；否则本地指令/`actions` + 上下文摘要（`provider: local-fallback`）。
+- 打包：干净 clone 自动建 `.venv` 并装依赖；默认复用 sidecar；`-RebuildSidecar -ForceRebuild` 可强制重建；无 `node_modules` 时优先 `npm ci`。
+
+## 0.10.2 — 教学主干 RAG 闭环 + 研究补强
+
+- 指南 RAG 统一出口 `guide_context_for_llm`，注入聊天 / 解读 / 推荐；`missing_checks` 对照必报检验。
+- 聊天上下文增加项目记忆（字典确认进度、HEAD、最近 runs、冻结点/批）；报告附录对齐指南与未覆盖检验。
+- 案例「设计对照」折叠条（相似度 + 套用映射，无 DOI/系数）；步骤主 CTA；第 4 步合并解读与报告。
+- 版本图左侧 minimap；冻结点可恢复工作区；批跑改为可编辑设定表；文案区分冻结点与协作确认。
+- 新增 DID / RDD 识别 skill（聊天短路 + HTTP）。
+- 进阶诊断：VIF / 残差摘要 / 二值类别平衡；结果区折叠展示。
+- Word 导出：`/export-report-docx`（OOXML）+ 桌面保存 / 浏览器下载。
+- 工程：抽出 `chatContextBuilders`、`RunResultPanel`；补 vitest；`roadmap.md` 标明非事实来源。
+
+## 0.10.1 — 分析实验版 Git 风格版本图
+
+- 版本图改为真实 DAG：检查点节点 + 运行节点；边来自 `parent_id` 分叉与 `checkpoint_id` 挂载，不再按时间硬切四层假父子。
+- 前端 Git lane 布局：HEAD 祖先走左主干，批并行兄弟并排；列表文案标明检查点 / 批并行 / 分叉自 / HEAD。
+- `GET /checkpoints?dataset_id=` 列出检查点；可选 `GET /version-graph` 一次返回 nodes/edges。
+
+## 0.10.0 — 专家意见五项落地 + 估计器加固
+
+- 变量单位/口径/来源三处同步；未确认一律「待核」，结论句不引用未确认单位。
+- 跑前检查点 + 批并行（intent、0.05N 假阳性提示、整批导出 JSON）。
+- 目录 22 个模型均可估计；薄弱项已加固：Tobit MLE+SE、PSM 卡尺+bootstrap、合成控制凸权重+安慰剂、交错 DID 组-时 ATT、事件研究扩窗+前导检验、空间优先 spreg ML、DID 前导联合检验、RDD 密度对称检验。
+- 选定模型后本地四件套 RAG + 案例匹配；资料自建，不上网抓文献。
+- 案例匹配 `/cases/match` + 自填人矫正：Y/X、个体/时间/处理、选择列、政策时点、分位、断点变量/cutoff/带宽；字段旁「AI 建议」，并给出识别提示。
+- 表格×案例相似度 RAG：用数据列/结构与本地案例库对比，返回 top-k `similarity`，注入聊天与模型推荐上下文辅助 AI。
+- RDD 自填后可自动扫描断点候选并建议 cutoff/带宽（非正式 McCrary，须确认）。
+- `POST /rdd/scan` 输出候选断点（含 density_p）；无显著返回「未发现」。
+- IV 识别 skill（聊天或 `/skills/iv-identify`）：两层提示 + 固定免责声明；已合并更细的场景策略卡与核查清单（见 `05-iv-skill/SKILL.md`）。
+- 前端接线补齐：空间权重（经纬度 kNN / 邻接边）、DoubleML 学习器与折数、IV skill 面板、RDD density_p、批次对比表/导出/重跑、结果区诊断 warnings 与解释边界；关键模型跑前必填校验。案例相似度仅后台辅助 AI，界面不展示案例卡。
+- 批并行落盘加锁 + Windows `os.replace` 重试，避免双设定同时写版本文件失败。
+- 不包含模型 API Key。
+
 ## 0.9.0 — 字段含义自动填写，版本树可展示
 
 - 生成画像后自动填写列含义。已经确认过、但含义是空的，不再把推断锁死。

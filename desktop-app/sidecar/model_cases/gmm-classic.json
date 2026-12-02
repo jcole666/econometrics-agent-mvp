@@ -1,0 +1,36 @@
+{
+  "id": "gmm-classic",
+  "model_id": "GMM",
+  "title": "动态面板矩条件",
+  "kind": "classic_design",
+  "study": {
+    "authors": "Arellano–Bond 范式",
+    "year": "—",
+    "question": "滞后 y 与 x 的动态关系？"
+  },
+  "design_summary": "差分 GMM；滞后水平作工具。",
+  "identification": "矩条件 + 无序列相关。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "x": [
+      "x1"
+    ],
+    "entity": [
+      "entity"
+    ],
+    "time": [
+      "year"
+    ]
+  },
+  "keywords": [
+    "gmm",
+    "动态面板",
+    "arellano",
+    "工具"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "warnings": []
+}

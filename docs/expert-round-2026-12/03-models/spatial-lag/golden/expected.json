@@ -1,0 +1,7 @@
+{
+  "model": "SpatialLag",
+  "focus_coef": "x1",
+  "sign": "positive",
+  "approx_value": 1.2,
+  "tol": 0.6
+}

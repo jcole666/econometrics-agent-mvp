@@ -1,0 +1,35 @@
+{
+  "id": "dml-plr-classic",
+  "model_id": "DoubleML-PLR",
+  "title": "部分线性处理效应",
+  "kind": "classic_design",
+  "study": {
+    "authors": "DoubleML 框架",
+    "year": "—",
+    "question": "高维控制下 treatment 对 y 的效应？"
+  },
+  "design_summary": "交叉拟合 + 灵活控制。",
+  "identification": "条件独立 + 合适学习器。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "treatment": [
+      "d",
+      "treat"
+    ],
+    "x": [
+      "x1",
+      "x2"
+    ]
+  },
+  "keywords": [
+    "doubleml",
+    "dml",
+    "plr",
+    "机器学习"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "warnings": []
+}

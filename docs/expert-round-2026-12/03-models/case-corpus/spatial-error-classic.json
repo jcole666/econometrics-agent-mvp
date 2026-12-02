@@ -1,0 +1,29 @@
+{
+  "id": "spatial-error-classic",
+  "model_id": "SpatialError",
+  "title": "SEM 误差相关",
+  "kind": "classic_design",
+  "study": {
+    "authors": "空间计量",
+    "year": "—",
+    "question": "误差空间相关下的 x 效应？"
+  },
+  "design_summary": "lambda 描述误差相关。",
+  "identification": "设定区分 SAR/SEM。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "空间误差",
+    "sem",
+    "spatial error"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "warnings": []
+}

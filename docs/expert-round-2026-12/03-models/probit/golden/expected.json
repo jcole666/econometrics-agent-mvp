@@ -1,0 +1,7 @@
+{
+  "model": "Probit",
+  "focus_coef": "x1",
+  "sign": "positive",
+  "approx_value": 1.1,
+  "tol": 0.5
+}

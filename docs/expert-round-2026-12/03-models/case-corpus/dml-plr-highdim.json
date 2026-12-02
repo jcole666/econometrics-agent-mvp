@@ -1,0 +1,43 @@
+{
+  "id": "dml-plr-highdim",
+  "model_id": "DoubleML-PLR",
+  "title": "高维控制部分线性 DML",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "Chernozhukov 等双重机器学习：灵活控制下的处理效应。"
+  },
+  "design_summary": "treatment + 高维 X；交叉拟合。",
+  "identification": "条件独立等；DML 非自动因果。",
+  "required_roles": {
+    "y": "y",
+    "treatment": "d",
+    "x": [
+      "x1",
+      "x2"
+    ]
+  },
+  "keywords": [
+    "doubleml",
+    "dml",
+    "部分线性",
+    "高维",
+    "plr"
+  ],
+  "column_aliases": {
+    "treatment": [
+      "d",
+      "treat",
+      "处理"
+    ],
+    "y": [
+      "y"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/03-models/doubleml-plr/golden/data.csv",
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

@@ -1,98 +1,121 @@
-# Econometrics Agent Workbench
+# Econometrics Agent Workbench（desktop-app）
 
-桌面版计量建模工作台。Electron 负责窗口和应用生命周期，Python sidecar 负责本地数据分析、模型推荐、模型运行和报告生成。
+桌面版计量建模工作台。Electron 管窗口生命周期，Python sidecar 管本地数据分析、估计、RAG、报告。
+
+**产品版本：v0.10.3** · 能力事实来源：仓库根目录 [`docs/capability-matrix.md`](../docs/capability-matrix.md)
 
 ## 目录
 
 ```text
-app/          桌面界面和 Electron 主进程
+app/          React 界面 + Electron 主进程（当前 package.json = 0.10.3）
 sidecar/      FastAPI 本地分析服务
 examples/     示例数据
-packaging/    PyInstaller 配置
-scripts/      构建脚本
+scripts/      构建 / 打包脚本
+docs/roadmap.md   规划备忘（非宣称清单）
 ```
+
+## 已具备的主线能力（摘要）
+
+- 22 模型可估计；变量字典与自填；冻结点 + 批并行；真实版本 DAG
+- 指南/案例本地 RAG；IV/DID/RDD skill；VIF/残差/类别平衡诊断
+- 报告 MD / PDF / Word；聊天可带项目记忆与 missing_checks
+
+细节与诚实边界以能力矩阵为准。
 
 ## 打包
 
-在仓库根目录运行：
+仓库根目录：
 
 ```powershell
 .\package-windows.ps1
 ```
 
-或在当前目录运行：
+或：
 
 ```powershell
 .\scripts\package-windows.ps1
 ```
 
-打包流程会先确认 sidecar exe，再构建 Electron portable 应用。输出位置：
+输出大致在：
 
 ```text
-app\release\Econometrics-Agent-Workbench-0.4.0-portable.exe
+app\release\Econometrics-Agent-Workbench-<版本号>-portable.exe
 ```
 
-需要强制重建 sidecar 时：
+强制重建 sidecar（会删除已有 dist/work）：
 
 ```powershell
-.\scripts\package-windows.ps1 -RebuildSidecar
+.\scripts\package-windows.ps1 -RebuildSidecar -ForceRebuild
 ```
 
-如果 `sidecar-dist\econometrics-sidecar` 已存在，脚本会停止并提示手动处理，避免误删本地构建产物。
+默认会复用已有 `sidecar-dist\econometrics-sidecar`；干净 clone 时若无 `.venv` 会自动创建并安装依赖。
 
 ## 开发
-
-准备 Python 依赖：
 
 ```powershell
 cd desktop-app
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r sidecar\requirements.txt
-```
 
-准备界面依赖：
-
-```powershell
 cd app
 npm install
 ```
 
-开发模式需要两个终端：
+两个终端：
 
 ```powershell
 # 终端 1
 cd desktop-app\app
 npm run dev:renderer
-```
 
-```powershell
 # 终端 2
 cd desktop-app\app
 npm run dev:electron
 ```
 
-这个模式只用于开发。正式给别人用时，直接发 `app\release\` 里的 portable exe。
+仅跑 sidecar：
 
-模型选择与前提条件检验框架放在仓库根目录的 `docs/model-check-framework.md`，打包时也会作为文档资源带进应用。
+```powershell
+cd desktop-app
+$env:PYTHONPATH = "."
+.\.venv\Scripts\python -m sidecar.serve --port 8768
+```
 
 ## 检查
 
 ```powershell
 cd desktop-app
-..\.venv\Scripts\python.exe -m pytest sidecar\tests
+$env:PYTHONPATH = "."
+..\.venv\Scripts\python.exe -m pytest sidecar\tests -q
+
 npm --prefix app run typecheck
+npm --prefix app run test
+```
+
+前端单测为 vitest（版本图边语义、`chatContextBuilders` 等）。布局边亦可跑：
+
+```powershell
+node scripts\check_version_graph_layout.mjs
 ```
 
 ## 配置
 
-不要把密钥写进代码。需要 MaaS 时，用 `.env`、环境变量，或本地未跟踪的 `config.toml`。
-
-常用环境变量：
+密钥放在 `.env` / 环境变量 / 本机配置目录，不要进仓库。常用：
 
 ```text
 MAAS_ENABLED=auto
 MAAS_BASE_URL=https://api.modelarts-maas.com/openai/v1
-MAAS_MODEL=deepseek-v4-pro-IckBJP
+MAAS_MODEL=...
 MAAS_API_KEY=...
 ```
+
+## 文档索引
+
+| 文档 | 用途 |
+|---|---|
+| [`../docs/capability-matrix.md`](../docs/capability-matrix.md) | 能力事实来源 |
+| [`../docs/user-guide.md`](../docs/user-guide.md) | 用户使用说明 |
+| [`../docs/architecture.md`](../docs/architecture.md) | 架构 |
+| [`docs/roadmap.md`](docs/roadmap.md) | 规划备忘 |
+| [`../CHANGELOG.md`](../CHANGELOG.md) | 版本变更 |

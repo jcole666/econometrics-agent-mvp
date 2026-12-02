@@ -1,0 +1,32 @@
+{
+  "id": "probit-classic-admission",
+  "model_id": "Probit",
+  "title": "录取/及格二元结局",
+  "kind": "classic_design",
+  "study": {
+    "authors": "教学常见",
+    "year": "—",
+    "question": "分数与控制变量如何影响录取？"
+  },
+  "design_summary": "正态潜变量下的录取概率。",
+  "identification": "非因果 unless 另有随机化设计。",
+  "required_roles": {
+    "y": [
+      "admit",
+      "pass",
+      "录取"
+    ],
+    "x": [
+      "score",
+      "gpa"
+    ]
+  },
+  "keywords": [
+    "probit",
+    "录取",
+    "二元"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "warnings": []
+}

@@ -1,0 +1,42 @@
+{
+  "id": "ols-synthetic-baseline",
+  "model_id": "OLS",
+  "title": "合成面板基准回归练习",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "仓库合成数据：连续结果对核心解释变量的 HC1 OLS。"
+  },
+  "design_summary": "用样本 CSV 练习填 Y/X 与稳健标准误报告。",
+  "identification": "相关回归练习，不作因果声称。",
+  "required_roles": {
+    "y": "y",
+    "x": [
+      "x1",
+      "x2"
+    ]
+  },
+  "keywords": [
+    "合成",
+    "基准",
+    "ols"
+  ],
+  "column_aliases": {
+    "y": [
+      "y",
+      "outcome",
+      "创新指数"
+    ],
+    "x": [
+      "x",
+      "数字经济",
+      "x1"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/sample-project/mini_panel.csv",
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

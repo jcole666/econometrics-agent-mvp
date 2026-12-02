@@ -1,0 +1,49 @@
+{
+  "id": "iv-classic-angrist",
+  "model_id": "IV-2SLS",
+  "title": "越战抽签与学校教育（设计复述）",
+  "kind": "classic_design",
+  "study": {
+    "authors": "Angrist",
+    "year": "1990",
+    "question": "教育年限如何影响收入？"
+  },
+  "design_summary": "抽签影响服役概率，进而影响教育；工具与内生教育相关。",
+  "identification": "2SLS；排斥限制与弱工具讨论。",
+  "required_roles": {
+    "y": [
+      "wage",
+      "income",
+      "收入"
+    ],
+    "x": [
+      "edu",
+      "教育"
+    ],
+    "instrument": [
+      "draft",
+      "lottery",
+      "抽签",
+      "工具"
+    ]
+  },
+  "keywords": [
+    "工具变量",
+    "iv",
+    "2sls",
+    "内生",
+    "angrist",
+    "教育"
+  ],
+  "column_aliases": {
+    "instrument": [
+      "z",
+      "iv",
+      "instrument"
+    ]
+  },
+  "suggested_params": {},
+  "warnings": [
+    "IV skill 叙事先于跑模型。"
+  ]
+}

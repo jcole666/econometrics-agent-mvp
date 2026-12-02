@@ -99,6 +99,9 @@ export interface ColumnInfo {
 export interface InferVariablesRequest {
   research_question: string;
   columns: ColumnInfo[];
+  model_id?: string | null;
+  merge_case_match?: boolean;
+  structure_hints?: Record<string, unknown> | null;
   llm_config?: LLMConfig | null;
 }
 
@@ -110,9 +113,38 @@ export interface InferVariablesResponse {
   treatment_column: string | null;
   running_variable: string | null;
   instrument_variable: string | null;
+  selection_column?: string | null;
+  policy_period?: number | null;
+  quantile?: number | null;
+  cutoff?: number | null;
+  bandwidth?: number | null;
+  hints?: string[];
   reasoning: string;
   provider: Provider;
   maas_error?: string | null;
+  matched_case_id?: string | null;
+}
+
+export interface CaseMatchItem {
+  case_id: string;
+  id?: string | null;
+  model_id?: string | null;
+  title?: string | null;
+  kind?: string | null;
+  score?: number;
+  similarity?: number | null;
+  design_summary?: string | null;
+  identification?: string | null;
+  study?: Record<string, unknown> | string | null;
+  suggested_mapping?: Record<string, unknown> | null;
+}
+
+export interface CaseMatchResponse {
+  status: string;
+  message?: string | null;
+  matches: CaseMatchItem[];
+  apply_payload?: Record<string, unknown> | null;
+  llm_context?: string | null;
 }
 
 export interface ModelRequest {
@@ -128,6 +160,11 @@ export interface ModelRequest {
   policy_period?: number | null;
   cutoff?: number | null;
   bandwidth?: number | null;
+  selection_column?: string | null;
+  quantile?: number | null;
+  spatial_weights?: Record<string, unknown> | Array<Record<string, unknown> | number[]> | null;
+  doubleml_learner?: string | null;
+  doubleml_n_folds?: number | null;
   llm_config?: LLMConfig | null;
 }
 
@@ -150,6 +187,7 @@ export interface CoefficientResult {
   p_value: number | null;
   ci_lower: number | null;
   ci_upper: number | null;
+  unit_display?: string | null;
 }
 
 export interface ModelRunResults {
@@ -167,6 +205,23 @@ export interface RunModelResponse {
   success: boolean;
   results: ModelRunResults | null;
   warnings: string[];
+  diagnostics?: {
+    vif?: Array<{ variable: string; vif: number | null; note?: string }>;
+    residuals?: {
+      n?: number;
+      mean?: number | null;
+      std?: number | null;
+      skewness?: number | null;
+      breusch_pagan_p?: number | null;
+    };
+    class_balance?: {
+      counts?: Record<string, number>;
+      shares?: Record<string, number>;
+      n?: number;
+      min_share?: number | null;
+    };
+    [key: string]: unknown;
+  };
   error?: string | null;
   /** executed=已真实估计；planned=仅提供代码方案 */
   execution_status?: "executed" | "planned";
@@ -187,6 +242,10 @@ export interface ChatContext {
   recommended_model?: string | null;
   generated_code?: string | null;
   model_results?: ModelRunResults | null;
+  matched_cases?: CaseMatchItem[];
+  research_question?: string | null;
+  project_memory?: Record<string, unknown> | null;
+  missing_checks?: string[];
 }
 
 export interface ChatActionPayload {
@@ -218,11 +277,42 @@ export interface VariableDictEntry {
   description: string | null;
   type: VariableSemanticType;
   unit: string | null;
+  price_basis?: string | null;
+  stat_basis?: string | null;
+  population_basis?: string | null;
   value_labels: Record<string, string>;
   confidence: number | null;
   confirmed: boolean;
   source: "ai" | "user" | "mixed";
+  unit_source?: "rule" | "model" | "user" | "none";
   updated_at: string;
+}
+
+export interface ModelCatalogItem {
+  id: string;
+  label: string;
+  family: string;
+  status: "executed" | "planned";
+  summary: string;
+  keywords: string[];
+}
+
+export interface ModelGuideResponse {
+  status: "ok" | "not_found";
+  model: string;
+  label?: string;
+  execution_status?: string;
+  summary?: string;
+  sections: Record<string, string>;
+  assumptions?: string[];
+  required_tests?: string[];
+  result_card_hints?: string[];
+  report_writing?: string[];
+  detailed_explanation?: string[];
+  common_misuse?: string[];
+  related_cases?: Array<Record<string, unknown>>;
+  citations: string[];
+  message?: string | null;
 }
 
 export interface VariableDictionary {
@@ -335,6 +425,19 @@ export interface ModelRunConfig {
   instrument_variable?: string | null;
 }
 
+export interface CheckpointRecord {
+  checkpoint_id: string;
+  project_id: string;
+  dataset_id: string;
+  dataset_hash: string;
+  dictionary_version: number;
+  dictionary_snapshot?: VariableDictionary | null;
+  research_question: string;
+  model_defaults?: Record<string, unknown>;
+  created_at: string;
+  readonly?: boolean;
+}
+
 export interface ModelRunRecord {
   version_id: string;
   parent_id: string | null;
@@ -348,6 +451,9 @@ export interface ModelRunRecord {
   result: RunModelResponse;
   diagnostics: Record<string, unknown>;
   ai_explanation: ModelExplanation | null;
+  checkpoint_id?: string | null;
+  batch_id?: string | null;
+  spec_id?: string | null;
 }
 
 export interface ModelRunCreateRequest {
@@ -361,6 +467,9 @@ export interface ModelRunCreateRequest {
   result: RunModelResponse;
   diagnostics?: Record<string, unknown> | null;
   ai_explanation?: ModelExplanation | null;
+  checkpoint_id?: string | null;
+  batch_id?: string | null;
+  spec_id?: string | null;
 }
 
 export interface ModelRunListResponse {

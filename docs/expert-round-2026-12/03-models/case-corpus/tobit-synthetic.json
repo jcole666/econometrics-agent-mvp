@@ -1,0 +1,28 @@
+{
+  "id": "tobit-synthetic",
+  "model_id": "Tobit",
+  "title": "非负 y 角点",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "Tobit 跑通？"
+  },
+  "design_summary": "y 取下界 0。",
+  "identification": "教学。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "tobit"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/03-models/rdd/golden/data.csv",
+  "warnings": []
+}

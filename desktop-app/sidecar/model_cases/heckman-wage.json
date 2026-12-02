@@ -1,0 +1,43 @@
+{
+  "id": "heckman-wage",
+  "model_id": "Heckman",
+  "title": "劳动参与选择的工资方程",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "Heckman 两步：先估计是否进入样本，再校正工资方程。"
+  },
+  "design_summary": "需要 selection_column（0/1）+ 结果方程 Y/X。",
+  "identification": "选择方程排除限制 ideally 存在；本系统教学两步。",
+  "required_roles": {
+    "y": "wage",
+    "x": [
+      "educ"
+    ],
+    "selection": "working"
+  },
+  "keywords": [
+    "heckman",
+    "样本选择",
+    "mills",
+    "参与"
+  ],
+  "column_aliases": {
+    "selection": [
+      "select",
+      "working",
+      "参与",
+      "observed"
+    ],
+    "y": [
+      "wage",
+      "工资"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

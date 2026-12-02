@@ -1,0 +1,32 @@
+{
+  "id": "nb-classic-overdispersed",
+  "model_id": "Negative Binomial",
+  "title": "过度分散计数",
+  "kind": "classic_design",
+  "study": {
+    "authors": "计数应用",
+    "year": "—",
+    "question": "方差大于均值的次数变量？"
+  },
+  "design_summary": "在 Poisson 失败时采用 NB2。",
+  "identification": "均值模型；分散参数辅助。",
+  "required_roles": {
+    "y": [
+      "count",
+      "visits",
+      "次数"
+    ],
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "负二项",
+    "过度分散",
+    "nb",
+    "计数"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "warnings": []
+}

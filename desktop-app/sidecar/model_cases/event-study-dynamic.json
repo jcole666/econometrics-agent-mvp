@@ -1,0 +1,45 @@
+{
+  "id": "event-study-dynamic",
+  "model_id": "Event Study",
+  "title": "政策动态事件研究",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "事件研究：相对政策时点的动态系数，检验政策前趋势。"
+  },
+  "design_summary": "entity/time/treatment + policy_period；窗口系数。",
+  "identification": "政策前系数应接近 0（不可机械证明平行趋势）。",
+  "required_roles": {
+    "y": "y",
+    "entity": "id",
+    "time": "year",
+    "treatment": "treat"
+  },
+  "keywords": [
+    "事件研究",
+    "event study",
+    "动态效应",
+    "平行趋势"
+  ],
+  "column_aliases": {
+    "treatment": [
+      "treat",
+      "policy"
+    ],
+    "time": [
+      "year"
+    ],
+    "entity": [
+      "id",
+      "city"
+    ]
+  },
+  "suggested_params": {
+    "policy_period_hint": "事件发生年"
+  },
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "model": "IV-2SLS",
+  "focus_coef": "endog",
+  "sign": "positive",
+  "approx_value": 1.5,
+  "tol": 0.5
+}

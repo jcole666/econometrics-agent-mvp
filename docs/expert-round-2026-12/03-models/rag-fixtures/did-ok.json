@@ -1,0 +1,10 @@
+{
+  "query_model": "DID",
+  "expect_status": "ok",
+  "must_section_keys": [
+    "assumptions",
+    "required_tests",
+    "result_card",
+    "report_writing"
+  ]
+}

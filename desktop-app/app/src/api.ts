@@ -27,7 +27,10 @@ import type {
   VariableDictInferResponse,
   VariableDictPatchItem,
   VariableDictPatchPreviewResponse,
-  VariableDictionary
+  VariableDictionary,
+  ModelCatalogItem,
+  ModelGuideResponse,
+  CaseMatchResponse
 } from "./types";
 
 const BASE_URL = (import.meta.env.VITE_SIDECAR_URL as string | undefined) ?? "http://127.0.0.1:8768";
@@ -98,6 +101,159 @@ export async function recommendModel(payload: ModelRequest): Promise<ModelRecomm
   });
 }
 
+export async function fetchModelCatalog(): Promise<{ models: ModelCatalogItem[]; executed_count: number; planned_count: number }> {
+  return requestJson("/models/catalog");
+}
+
+export async function fetchModelGuide(modelId: string): Promise<ModelGuideResponse> {
+  return requestJson(`/models/guide/${encodeURIComponent(modelId)}`);
+}
+
+export async function matchCases(payload: {
+  research_question: string;
+  columns: string[];
+  model_id?: string | null;
+  structure_hints?: Record<string, unknown> | null;
+  top_k?: number;
+  case_id?: string | null;
+}): Promise<CaseMatchResponse> {
+  const raw = await requestJson<CaseMatchResponse & { matches?: Array<Record<string, unknown>> }>("/cases/match", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const matches = (raw.matches || []).map((item) => {
+    const row = item as unknown as Record<string, unknown>;
+    return {
+      case_id: String(row.case_id || row.id || ""),
+      model_id: (row.model_id as string | null | undefined) ?? null,
+      title: (row.title as string | null | undefined) ?? null,
+      kind: (row.kind as string | null | undefined) ?? null,
+      score: typeof row.score === "number" ? row.score : 0,
+      similarity: typeof row.similarity === "number" ? row.similarity : null,
+      design_summary: (row.design_summary as string | null | undefined) ?? null,
+      identification: (row.identification as string | null | undefined) ?? null,
+      study: (row.study as Record<string, unknown> | string | null | undefined) ?? null,
+      suggested_mapping: (row.suggested_mapping as Record<string, unknown> | null | undefined) ?? null
+    };
+  });
+  return { ...raw, matches };
+}
+
+export async function fetchCase(caseId: string): Promise<{ status: string; case?: Record<string, unknown>; message?: string }> {
+  return requestJson(`/cases/${encodeURIComponent(caseId)}`);
+}
+
+export async function createCheckpoint(payload: {
+  project_id?: string;
+  dataset_id: string;
+  dataset_hash?: string;
+  dictionary_version?: number;
+  dictionary_snapshot?: VariableDictionary | null;
+  research_question?: string;
+  model_defaults?: Record<string, unknown>;
+}): Promise<import("./types").CheckpointRecord> {
+  return requestJson("/checkpoints", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function listCheckpoints(datasetId: string): Promise<import("./types").CheckpointRecord[]> {
+  const body = await requestJson<{ checkpoints: import("./types").CheckpointRecord[] }>(
+    `/checkpoints?dataset_id=${encodeURIComponent(datasetId)}`
+  );
+  return body.checkpoints || [];
+}
+
+export async function getCheckpoint(
+  datasetId: string,
+  checkpointId: string
+): Promise<import("./types").CheckpointRecord> {
+  return requestJson(
+    `/checkpoints/${encodeURIComponent(checkpointId)}?dataset_id=${encodeURIComponent(datasetId)}`
+  );
+}
+
+export async function identifyDidSkill(payload: {
+  research_question: string;
+  candidate_variables?: string[];
+  context?: string;
+}): Promise<{ status: string; markdown?: string; card?: Record<string, unknown> }> {
+  return requestJson("/skills/did-identify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function identifyRddSkill(payload: {
+  research_question: string;
+  candidate_variables?: string[];
+  context?: string;
+}): Promise<{ status: string; markdown?: string; card?: Record<string, unknown> }> {
+  return requestJson("/skills/rdd-identify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function fetchVersionGraph(datasetId: string): Promise<{
+  dataset_id: string;
+  checkpoints: import("./types").CheckpointRecord[];
+  runs: import("./types").ModelRunRecord[];
+  nodes: Array<Record<string, unknown>>;
+  edges: Array<{ from: string; to: string; type: string }>;
+}> {
+  return requestJson(`/version-graph?dataset_id=${encodeURIComponent(datasetId)}`);
+}
+
+export async function submitBatch(payload: {
+  file: File;
+  checkpoint_id: string;
+  intent: "confirmatory" | "exploratory";
+  specs: Array<Record<string, unknown>>;
+}): Promise<Record<string, unknown>> {
+  const form = new FormData();
+  form.append("file", payload.file);
+  form.append("checkpoint_id", payload.checkpoint_id);
+  form.append("intent", payload.intent);
+  form.append("specs_json", JSON.stringify(payload.specs));
+  return requestJson("/batches", { method: "POST", body: form });
+}
+
+export async function scanRddCandidates(
+  file: File,
+  y: string,
+  columns: string[] = [],
+  alpha = 0.05,
+  minSideN = 20,
+  bandwidth?: number | null
+): Promise<{ status: string; message?: string | null; candidates: Array<Record<string, unknown>> }> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("y", y);
+  form.append("columns", columns.join(","));
+  form.append("alpha", String(alpha));
+  form.append("min_side_n", String(minSideN));
+  if (bandwidth != null && Number.isFinite(bandwidth)) form.append("bandwidth", String(bandwidth));
+  return requestJson("/rdd/scan", { method: "POST", body: form });
+}
+
+export async function identifyIvSkill(payload: {
+  research_question: string;
+  candidate_variables?: string[];
+  context?: string;
+}): Promise<{ status: string; markdown: string; card: Record<string, unknown> }> {
+  return requestJson("/skills/iv-identify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+}
+
 export async function runModel(file: File, payload: ModelRequest, modelType: string): Promise<RunModelResponse> {
   const form = new FormData();
   form.append("file", file);
@@ -112,14 +268,62 @@ export async function runModel(file: File, payload: ModelRequest, modelType: str
     }
   }
 
-  for (const key of ["policy_period", "cutoff", "bandwidth"] as const) {
+  for (const key of ["policy_period", "cutoff", "bandwidth", "quantile"] as const) {
     const value = payload[key];
     if (value !== null && value !== undefined && Number.isFinite(value)) {
       form.append(key, String(value));
     }
   }
+  if (payload.selection_column) {
+    form.append("selection_column", payload.selection_column);
+  }
+  if (payload.spatial_weights) {
+    form.append("spatial_weights_json", JSON.stringify(payload.spatial_weights));
+  }
+  if (payload.doubleml_learner) {
+    form.append("doubleml_learner", payload.doubleml_learner);
+  }
+  if (payload.doubleml_n_folds != null && Number.isFinite(payload.doubleml_n_folds)) {
+    form.append("doubleml_n_folds", String(payload.doubleml_n_folds));
+  }
 
   return requestJson("/run-model", { method: "POST", body: form });
+}
+
+export async function getBatch(batchId: string, datasetId?: string | null): Promise<Record<string, unknown>> {
+  const query = datasetId ? `?dataset_id=${encodeURIComponent(datasetId)}` : "";
+  return requestJson(`/batches/${encodeURIComponent(batchId)}${query}`);
+}
+
+export async function compareBatch(batchId: string, datasetId?: string | null, specIds?: string[]): Promise<Record<string, unknown>> {
+  const query = datasetId ? `?dataset_id=${encodeURIComponent(datasetId)}` : "";
+  return requestJson(`/batches/${encodeURIComponent(batchId)}/compare${query}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ spec_ids: specIds ?? [] })
+  });
+}
+
+export async function exportBatch(batchId: string, datasetId?: string | null): Promise<Record<string, unknown>> {
+  const params = new URLSearchParams({ format: "json" });
+  if (datasetId) params.set("dataset_id", datasetId);
+  return requestJson(`/batches/${encodeURIComponent(batchId)}/export?${params.toString()}`);
+}
+
+export async function rerunCheckpoint(payload: {
+  checkpoint_id: string;
+  file: File;
+  intent: "confirmatory" | "exploratory";
+  specs: Array<Record<string, unknown>>;
+}): Promise<Record<string, unknown>> {
+  const form = new FormData();
+  form.append("file", payload.file);
+  form.append("intent", payload.intent);
+  form.append("specs_json", JSON.stringify(payload.specs));
+  return requestJson(`/checkpoints/${encodeURIComponent(payload.checkpoint_id)}/rerun`, {
+    method: "POST",
+    body: form
+  });
 }
 
 export async function chat(message: string, history: ChatMessage[], context: ChatContext, llmConfig?: LLMConfig | null): Promise<ChatResponse> {
@@ -135,7 +339,8 @@ export async function generateReport(
   modelType: string,
   modelResults: RunModelResponse["results"] | null,
   inferenceNotes?: string,
-  llmConfig?: LLMConfig | null
+  llmConfig?: LLMConfig | null,
+  extras?: { diagnostics?: Record<string, unknown> | null; warnings?: string[] }
 ): Promise<ReportResponse> {
   return requestJson("/generate-report", {
     method: "POST",
@@ -145,8 +350,25 @@ export async function generateReport(
       model_type: modelType,
       model_results: modelResults,
       inference_notes: inferenceNotes || null,
+      diagnostics: extras?.diagnostics ?? null,
+      warnings: extras?.warnings ?? [],
       llm_config: llmConfig ?? null
     })
+  });
+}
+
+export async function exportReportDocx(payload: {
+  research_question: string;
+  model_type: string;
+  model_results?: RunModelResponse["results"] | null;
+  inference_notes?: string | null;
+  diagnostics?: Record<string, unknown> | null;
+  warnings?: string[];
+}): Promise<{ filename: string; content_base64: string; markdown?: string }> {
+  return requestJson("/export-report-docx", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
   });
 }
 

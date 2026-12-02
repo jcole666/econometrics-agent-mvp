@@ -1,0 +1,31 @@
+{
+  "id": "poisson-synthetic-count",
+  "model_id": "Poisson",
+  "title": "合成计数列",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "非负 count 对 x？"
+  },
+  "design_summary": "用 DID golden 的 y 取整作计数演示（练习目的）。",
+  "identification": "教学。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "poisson",
+    "count"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/03-models/did/golden/data.csv",
+  "warnings": [
+    "fixture 非真实计数生成过程。"
+  ]
+}

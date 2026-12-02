@@ -1,0 +1,37 @@
+{
+  "id": "staggered-did-classic",
+  "model_id": "Staggered DID",
+  "title": "交错政策采纳",
+  "kind": "classic_design",
+  "study": {
+    "authors": "交错 DID 文献",
+    "year": "—",
+    "question": "各地政策年不同，效应如何？"
+  },
+  "design_summary": "处理列编码各行首次受影响年份或组。",
+  "identification": "异质稳健方法在文献中发展；本系统为简化 TWFE 类。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "entity": [
+      "entity"
+    ],
+    "time": [
+      "year"
+    ],
+    "treatment": [
+      "adopt_year",
+      "first_treat"
+    ]
+  },
+  "keywords": [
+    "staggered",
+    "交错",
+    "异质性",
+    "did"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "warnings": []
+}

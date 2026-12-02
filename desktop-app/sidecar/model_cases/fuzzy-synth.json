@@ -1,0 +1,39 @@
+{
+  "id": "fuzzy-synth",
+  "model_id": "Fuzzy RDD",
+  "title": "合成模糊 RDD 练习",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "running+treatment 模糊断点。"
+  },
+  "design_summary": "cutoff 处处理概率跳跃。",
+  "identification": "IV-Wald。",
+  "required_roles": {
+    "y": "y",
+    "running": "running",
+    "treatment": "treat"
+  },
+  "keywords": [
+    "fuzzy",
+    "模糊断点"
+  ],
+  "column_aliases": {
+    "running": [
+      "running",
+      "score",
+      "分数"
+    ],
+    "treatment": [
+      "treat"
+    ]
+  },
+  "suggested_params": {
+    "cutoff": 500
+  },
+  "fixture_path": "docs/expert-round-2026-12/03-models/rdd/golden/data.csv",
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

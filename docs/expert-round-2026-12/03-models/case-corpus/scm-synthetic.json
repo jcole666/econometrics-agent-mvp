@@ -1,0 +1,38 @@
+{
+  "id": "scm-synthetic",
+  "model_id": "Synthetic Control",
+  "title": "DID golden 单处理单位",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "SCM 简化估计？"
+  },
+  "design_summary": "教学 SCM。",
+  "identification": "教学。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "entity": [
+      "entity"
+    ],
+    "time": [
+      "year"
+    ],
+    "treatment": [
+      "treat"
+    ]
+  },
+  "keywords": [
+    "synthetic control"
+  ],
+  "column_aliases": {},
+  "suggested_params": {
+    "policy_period": 2020
+  },
+  "fixture_path": "docs/expert-round-2026-12/03-models/did/golden/data.csv",
+  "warnings": [
+    "简化单处理单位实现。"
+  ]
+}

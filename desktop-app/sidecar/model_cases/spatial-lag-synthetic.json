@@ -1,0 +1,29 @@
+{
+  "id": "spatial-lag-synthetic",
+  "model_id": "SpatialLag",
+  "title": "仓库 spatial-lag golden",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "SAR 估计？"
+  },
+  "design_summary": "带 weights_edges。",
+  "identification": "教学。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "spatial lag",
+    "sar"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/03-models/spatial-lag/golden/data.csv",
+  "warnings": []
+}

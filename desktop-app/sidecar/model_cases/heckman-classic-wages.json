@@ -1,0 +1,40 @@
+{
+  "id": "heckman-classic-wages",
+  "model_id": "Heckman",
+  "title": "妇女工资选择样本",
+  "kind": "classic_design",
+  "study": {
+    "authors": "Heckman 样本选择",
+    "year": "—",
+    "question": "劳动参与与工资方程联立？"
+  },
+  "design_summary": "selection 方程 0/1 是否观测工资。",
+  "identification": "排除变量进入选择不含于结果。",
+  "required_roles": {
+    "y": [
+      "wage"
+    ],
+    "x": [
+      "edu"
+    ],
+    "selection": [
+      "employed",
+      "in_sample",
+      "选择"
+    ]
+  },
+  "keywords": [
+    "heckman",
+    "样本选择",
+    "mills",
+    "selection"
+  ],
+  "column_aliases": {
+    "selection": [
+      "select",
+      "samp"
+    ]
+  },
+  "suggested_params": {},
+  "warnings": []
+}

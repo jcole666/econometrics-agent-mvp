@@ -1,0 +1,43 @@
+{
+  "id": "ols-synthetic-mini",
+  "model_id": "OLS",
+  "title": "合成迷你截面练习",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "y 与 x1、x2 的线性关联？"
+  },
+  "design_summary": "教学用小样本截面；用于跑通工作台。",
+  "identification": "演示用；不扮演真实政策评估。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "x": [
+      "x1",
+      "x2"
+    ]
+  },
+  "keywords": [
+    "练习",
+    "合成",
+    "ols"
+  ],
+  "column_aliases": {
+    "y": [
+      "y"
+    ],
+    "x1": [
+      "x1"
+    ],
+    "x2": [
+      "x2"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": null,
+  "warnings": [
+    "批跑示例用面板外小样本。"
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "gmm-dynamic-panel",
+  "model_id": "GMM",
+  "title": "动态面板差分 GMM 思路",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "Arellano–Bond 类：滞后水平作差分方程工具。"
+  },
+  "design_summary": "entity/time；可选 instrument，否则用滞后 Y。",
+  "identification": "矩条件 + 弱识别/过度识别讨论。",
+  "required_roles": {
+    "y": "y",
+    "x": [
+      "x"
+    ],
+    "entity": "id",
+    "time": "year"
+  },
+  "keywords": [
+    "gmm",
+    "广义矩",
+    "arellano",
+    "动态面板"
+  ],
+  "column_aliases": {
+    "entity": [
+      "id",
+      "firm"
+    ],
+    "time": [
+      "year"
+    ],
+    "instrument": [
+      "z",
+      "iv"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": null,
+  "warnings": [
+    "本系统为 Anderson–Hsiao 风格简化差分 IV。"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "id": "panel-fe-synthetic",
+  "model_id": "Panel Fixed Effects",
+  "title": "DID golden 作面板",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "面板 FE 估计？"
+  },
+  "design_summary": "entity-year 平衡面板。",
+  "identification": "教学。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "entity": [
+      "entity"
+    ],
+    "time": [
+      "year"
+    ],
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "panel",
+    "fixed effects",
+    "entity",
+    "year"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/03-models/did/golden/data.csv",
+  "warnings": []
+}

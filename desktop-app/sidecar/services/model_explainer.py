@@ -59,9 +59,14 @@ def _sections_from_payload(raw: dict[str, Any]) -> ExplanationSections:
 
 
 def _messages(request: ExplainModelRequest) -> list[dict[str, str]]:
+    from sidecar.services.model_guide_rag import compute_missing_checks, guide_context_for_llm
+
     dependent = request.variables.dependent
     independent = request.variables.independent
     whitelist = [item["value"] for item in numeric_whitelist(request.model_results)]
+    diagnostics = request.diagnostics if isinstance(request.diagnostics, dict) else {}
+    warnings = [str(item) for item in (diagnostics.get("warnings") or [])] if isinstance(diagnostics, dict) else []
+    missing_checks = compute_missing_checks(request.model, diagnostics=diagnostics, warnings=warnings)
 
     payload = {
         "research_question": request.research_question,
@@ -89,6 +94,7 @@ def _messages(request: ExplainModelRequest) -> list[dict[str, str]]:
             "f_pvalue": request.model_results.f_pvalue,
         },
         "diagnostics": request.diagnostics,
+        "missing_checks": missing_checks,
         "allowed_numbers": whitelist,
     }
 
@@ -99,15 +105,17 @@ def _messages(request: ExplainModelRequest) -> list[dict[str, str]]:
         "1) 五段齐全，每段 2–4 句中文；"
         "2) 只能引用 allowed_numbers 里的数字，允许四舍五入，不得新造数字；"
         "3) 不能说「证明了因果」「必然导致」，OLS 与面板固定效应只能描述相关关系；"
-        "4) 没有做过的检验（平行趋势、安慰剂、Hausman、稳健性等）不得写「已通过」；"
+        "4) 没有做过的检验不得写「已通过」；next_steps 优先引用 missing_checks / 本地指南中的必报检验名；"
         "5) 解释统计量要用学生能懂的话，说清系数方向、显著性与样本量的含义；"
         "6) variables.independent 是核心解释变量，variables.controls 是控制变量："
         "主要发现只围绕核心变量展开，控制变量最多用一句话交代是否显著、符号是否符合预期。"
     )
-    return [
-        {"role": "system", "content": system},
-        {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-    ]
+    messages = [{"role": "system", "content": system}]
+    guide_text = guide_context_for_llm(request.model)
+    if guide_text:
+        messages.append({"role": "system", "content": guide_text})
+    messages.append({"role": "user", "content": json.dumps(payload, ensure_ascii=False)})
+    return messages
 
 
 def _fallback(request: ExplainModelRequest, results_dict: dict[str, Any]) -> ModelExplanation:

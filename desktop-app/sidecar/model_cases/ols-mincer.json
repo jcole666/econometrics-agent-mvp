@@ -1,0 +1,49 @@
+{
+  "id": "ols-mincer",
+  "model_id": "OLS",
+  "title": "工资方程式基准相关",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "Mincer 型工资方程传统（教学复述）：教育/经验与工资的条件相关。"
+  },
+  "design_summary": "连续 Y（工资或对数工资）对教育、经验等 X 做 OLS，作为后续因果设计的基准。",
+  "identification": "OLS 本身不识别因果；若要谈回报需另加 IV 等设计。",
+  "required_roles": {
+    "y": "wage",
+    "x": [
+      "educ",
+      "exper"
+    ]
+  },
+  "keywords": [
+    "工资",
+    "教育",
+    "收入",
+    "ols",
+    "线性",
+    "相关",
+    "基准"
+  ],
+  "column_aliases": {
+    "y": [
+      "wage",
+      "income",
+      "工资",
+      "收入"
+    ],
+    "x": [
+      "educ",
+      "education",
+      "教育",
+      "经验",
+      "exper"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

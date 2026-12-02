@@ -1,0 +1,32 @@
+{
+  "id": "quantile-classic",
+  "model_id": "Quantile Regression",
+  "title": "工资分布在不同分位",
+  "kind": "classic_design",
+  "study": {
+    "authors": "Koenker 分位回归",
+    "year": "—",
+    "question": "教育对低分位与高工资分位效应是否不同？"
+  },
+  "design_summary": "τ=0.1/0.5/0.9 对照。",
+  "identification": "分位局部效应叙述。",
+  "required_roles": {
+    "y": [
+      "wage",
+      "y"
+    ],
+    "x": [
+      "edu"
+    ]
+  },
+  "keywords": [
+    "分位数",
+    "quantile",
+    "异质性分布"
+  ],
+  "column_aliases": {},
+  "suggested_params": {
+    "quantile": 0.5
+  },
+  "warnings": []
+}

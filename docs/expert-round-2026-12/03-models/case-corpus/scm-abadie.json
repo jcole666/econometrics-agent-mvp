@@ -1,0 +1,45 @@
+{
+  "id": "scm-abadie",
+  "model_id": "Synthetic Control",
+  "title": "加州烟草式合成控制设计",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "Abadie 等合成控制设计复述：单一处理单位，用对照加权拟合政策前路径。"
+  },
+  "design_summary": "恰好一个处理单位；entity/time/treatment/policy_period。",
+  "identification": "政策前拟合优度 + 安慰剂置换思想（本系统简化）。",
+  "required_roles": {
+    "y": "y",
+    "entity": "state",
+    "time": "year",
+    "treatment": "treat"
+  },
+  "keywords": [
+    "合成控制",
+    "scm",
+    "synthetic",
+    "单一处理"
+  ],
+  "column_aliases": {
+    "entity": [
+      "state",
+      "city",
+      "省份"
+    ],
+    "treatment": [
+      "treat"
+    ],
+    "time": [
+      "year"
+    ]
+  },
+  "suggested_params": {
+    "policy_period_hint": "干预开始年"
+  },
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

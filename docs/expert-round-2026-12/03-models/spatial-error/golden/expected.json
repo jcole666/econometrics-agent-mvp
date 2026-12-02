@@ -1,0 +1,7 @@
+{
+  "model": "SpatialError",
+  "focus_coef": "x1",
+  "sign": "positive",
+  "approx_value": 1.0,
+  "tol": 0.6
+}

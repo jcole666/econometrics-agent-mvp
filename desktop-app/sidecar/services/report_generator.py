@@ -6,6 +6,7 @@ from sidecar.schemas import ReportRequest, ReportResponse
 
 
 def generate_markdown_report(request: ReportRequest) -> ReportResponse:
+    missing = _missing_from_request(request)
     sections = [
         "# 计量分析报告",
         _section("研究问题", request.research_question),
@@ -13,9 +14,26 @@ def generate_markdown_report(request: ReportRequest) -> ReportResponse:
         _section("核心结果", _results_summary(request.model_type, request.model_results or {})),
         _section("建模提醒", _model_notes(request.model_type)),
     ]
+    if missing:
+        lines = ["以下必报检验在本地指南中列出，但本次结果/诊断中尚未覆盖（不代表已失败，只表示尚未报告）："]
+        lines.extend(f"- {item}" for item in missing)
+        sections.append(_section("尚未覆盖的检验", "\n".join(lines)))
     if request.inference_notes:
         sections.append(_section("分析补充", request.inference_notes))
     return ReportResponse(markdown="\n\n".join(sections).strip() + "\n")
+
+
+def _missing_from_request(request: ReportRequest) -> list[str]:
+    from sidecar.services.model_guide_rag import compute_missing_checks
+
+    diagnostics = request.diagnostics if isinstance(request.diagnostics, dict) else {}
+    results = request.model_results if isinstance(request.model_results, dict) else {}
+    if not diagnostics and isinstance(results.get("diagnostics"), dict):
+        diagnostics = results.get("diagnostics") or {}
+    warnings = list(request.warnings or [])
+    if isinstance(results.get("warnings"), list):
+        warnings.extend(str(item) for item in results.get("warnings") or [])
+    return compute_missing_checks(request.model_type, diagnostics=diagnostics, warnings=warnings)
 
 
 def _section(title: str, body: str) -> str:
@@ -23,6 +41,17 @@ def _section(title: str, body: str) -> str:
 
 
 def _model_summary(model_type: str) -> str:
+    from sidecar.services.model_guide_rag import retrieve_model_guide
+
+    guide = retrieve_model_guide(model_type)
+    if guide.get("status") == "ok":
+        assumptions = list(guide.get("assumptions") or [])[:3]
+        summary = str(guide.get("summary") or "").strip()
+        bits = [summary] if summary else [f"当前模型为 {guide.get('label') or model_type}。"]
+        if assumptions:
+            bits.append("适用前提：" + "；".join(assumptions) + "。")
+        return " ".join(bits)
+
     explanations = {
         "OLS": "OLS 用于估计连续型被解释变量的基准线性关系，适合作为第一版影响关系模型。",
         "Logit": "Logit 适用于 0/1 型结果变量，解释时应关注预测概率或边际效应。",
@@ -64,12 +93,14 @@ def _results_summary(model_type: str, results: dict[str, Any]) -> str:
             lines.append("- 5% 水平显著项：暂未看到通过 5% 显著性检验的解释变量。")
 
         lines.append(f"- 解释边界：{_boundary_note(model_type)}")
-        lines.append("\n| 变量 | 系数 | 标准误 | 统计量 | p 值 |")
-        lines.append("|---|---:|---:|---:|---:|")
+        lines.append("\n| 变量 | 单位 | 系数 | 标准误 | 统计量 | p 值 |")
+        lines.append("|---|---|---:|---:|---:|---:|")
         for item in coefficients:
+            unit = str(item.get("unit_display") or "待核")
             lines.append(
-                "| {variable} | {coef} | {std} | {stat} | {p} |".format(
+                "| {variable} | {unit} | {coef} | {std} | {stat} | {p} |".format(
                     variable=_translate_variable(item.get("variable", "")),
+                    unit=unit,
                     coef=_fmt(item.get("coefficient")),
                     std=_fmt(item.get("std_error")),
                     stat=_fmt(item.get("t_statistic")),
@@ -81,6 +112,23 @@ def _results_summary(model_type: str, results: dict[str, Any]) -> str:
 
 
 def _model_notes(model_type: str) -> str:
+    from sidecar.services.model_guide_rag import retrieve_model_guide
+
+    guide = retrieve_model_guide(model_type)
+    if guide.get("status") == "ok":
+        misuse = list(guide.get("common_misuse") or [])[:4]
+        tests = list(guide.get("required_tests") or [])[:4]
+        report = list(guide.get("report_writing") or [])[:3]
+        chunks: list[str] = []
+        if tests:
+            chunks.append("必报检验：" + "；".join(tests) + "。")
+        if misuse:
+            chunks.append("常见误用：" + "；".join(misuse) + "。")
+        if report:
+            chunks.append("报告写法：" + "；".join(report) + "。")
+        if chunks:
+            return " ".join(chunks)
+
     normalized = model_type.strip()
     notes = {
         "OLS": "建议继续检查缺失值、多重共线性、异常值，并优先报告稳健标准误。",
@@ -117,61 +165,63 @@ def _significant_coefficients(coefficients: list[dict[str, Any]]) -> list[dict[s
 
 
 def _coefficient_sentence(item: dict[str, Any]) -> str:
-    variable = _translate_variable(item.get("variable", ""))
-    coefficient = item.get("coefficient")
-    p_value = item.get("p_value")
-    return f"{variable} 为{_direction(coefficient)}，系数 {_fmt(coefficient)}，{_significance(p_value)}。"
+    name = _translate_variable(item.get("variable", ""))
+    coef = _fmt(item.get("coefficient"))
+    p_value = _as_float(item.get("p_value"))
+    direction = _direction(item.get("coefficient"))
+    if p_value is None:
+        return f"{name} 的系数为 {coef}（{direction}）。"
+    if p_value <= 0.05:
+        return f"{name} 的系数为 {coef}（{direction}），p={_fmt(p_value)}，在 5% 水平显著。"
+    return f"{name} 的系数为 {coef}（{direction}），p={_fmt(p_value)}，在 5% 水平不显著。"
 
 
 def _boundary_note(model_type: str) -> str:
-    normalized = model_type.strip().lower()
-    if "panel" in normalized or "fixed" in normalized:
-        return "固定效应可以控制不随时间变化的个体差异，但不能自动解决反向因果和随时间变化的遗漏变量。"
-    if "logit" in normalized:
-        return "Logit 系数主要反映方向和显著性，正式解释概率变化时建议进一步报告边际效应。"
-    if "ols" in normalized:
-        return "OLS 结果首先说明条件相关关系，是否能解释为因果影响取决于识别设计。"
-    return "当前结果适合作为初步判断，正式报告前还需要补充诊断和稳健性检验。"
+    normalized = (model_type or "").lower()
+    if "did" in normalized or "事件" in normalized:
+        return "本结果依赖平行趋势等识别假设，不能直接等同于已证明因果。"
+    if "rdd" in normalized or "断点" in normalized:
+        return "本结果主要反映断点附近的局部效应，外推需谨慎。"
+    if "iv" in normalized or "工具" in normalized or "gmm" in normalized:
+        return "工具变量结论依赖排除限制，排除限制本身无法由数据单独证明。"
+    if "ols" in normalized or "panel" in normalized or "固定效应" in normalized:
+        return "在未额外论证识别策略前，应把系数理解为条件相关关系。"
+    return "解释时请区分统计关联与因果识别假设。"
+
+
+def _translate_variable(name: Any) -> str:
+    return str(name or "").strip() or "变量"
 
 
 def _direction(value: Any) -> str:
     number = _as_float(value)
-    if number is None or abs(number) < 1e-10:
-        return "接近 0"
-    return "正向" if number > 0 else "负向"
+    if number is None:
+        return "方向不明"
+    if number > 0:
+        return "正向"
+    if number < 0:
+        return "负向"
+    return "接近零"
 
 
-def _significance(value: Any) -> str:
-    p_value = _as_float(value)
-    if p_value is None:
-        return "p 值暂缺"
-    if p_value <= 0.01:
-        return "1% 水平显著"
-    if p_value <= 0.05:
-        return "5% 水平显著"
-    if p_value <= 0.1:
-        return "10% 水平边际显著"
-    return "暂未通过常用显著性检验"
-
-
-def _is_intercept(value: Any) -> bool:
-    return str(value or "").strip().lower() in {"const", "constant", "intercept", "截距"}
-
-def _translate_variable(name: str) -> str:
-    """将 statsmodels 内部名称转为中文显示名。"""
-    if name.strip().lower() in {"const", "constant", "intercept"}:
-        return "截距"
-    return name
+def _is_intercept(name: Any) -> bool:
+    text = str(name or "").strip().lower()
+    return text in {"const", "intercept", "截距", "constant"}
 
 
 def _as_float(value: Any) -> float | None:
     try:
-        number = float(value)
-    except (TypeError, ValueError):
+        if value is None or value == "":
+            return None
+        return float(value)
+    except Exception:
         return None
-    return number
 
 
 def _fmt(value: Any) -> str:
     number = _as_float(value)
-    return f"{number:.4f}" if number is not None else ""
+    if number is None:
+        return "—"
+    if abs(number) >= 100 or abs(number) < 0.001:
+        return f"{number:.4g}"
+    return f"{number:.4f}".rstrip("0").rstrip(".")

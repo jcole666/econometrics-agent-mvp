@@ -1,0 +1,47 @@
+{
+  "id": "did-synthetic-golden",
+  "model_id": "DID",
+  "title": "仓库 DID golden",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "政策后处理组 Y 是否相对上升？"
+  },
+  "design_summary": "40 个体 × 5 年，2020 年起处理组受冲击。",
+  "identification": "合成 TWFE/DID；平行趋势在教学层假定成立。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "treatment": [
+      "treat"
+    ],
+    "time": [
+      "year"
+    ],
+    "entity": [
+      "entity"
+    ],
+    "x": [
+      "x1",
+      "x2"
+    ]
+  },
+  "keywords": [
+    "did",
+    "双重差分",
+    "政策",
+    "entity",
+    "year",
+    "treat"
+  ],
+  "column_aliases": {},
+  "suggested_params": {
+    "policy_period": 2020
+  },
+  "fixture_path": "docs/expert-round-2026-12/03-models/did/golden/data.csv",
+  "warnings": [
+    "golden 数据供 pytest/示范；非实证结论。"
+  ]
+}

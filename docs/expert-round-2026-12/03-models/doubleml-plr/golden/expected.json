@@ -1,0 +1,7 @@
+{
+  "model": "DoubleML-PLR",
+  "focus_coef": "treat",
+  "sign": "positive",
+  "approx_value": 2.0,
+  "tol": 0.8
+}

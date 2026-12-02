@@ -1,0 +1,47 @@
+{
+  "id": "rdd-lee-election",
+  "model_id": "RDD",
+  "title": "选举得票率锐断点设计",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "Lee 选举式 RDD 设计复述：得票率过 50% 门槛与后续结果。"
+  },
+  "design_summary": "执行变量=得票份额，cutoff=0.5；局部线性。",
+  "identification": "断点附近局部随机；需防操纵与带宽敏感性。",
+  "required_roles": {
+    "y": "outcome",
+    "running": "vote_share"
+  },
+  "keywords": [
+    "rdd",
+    "断点",
+    "得票",
+    "门槛",
+    "cutoff",
+    "分数线"
+  ],
+  "column_aliases": {
+    "running": [
+      "vote",
+      "score",
+      "running",
+      "分数",
+      "成绩",
+      "份额"
+    ],
+    "y": [
+      "y",
+      "outcome"
+    ]
+  },
+  "suggested_params": {
+    "cutoff": 0.5,
+    "bandwidth_hint": "可用执行变量标准差或扫描推荐"
+  },
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

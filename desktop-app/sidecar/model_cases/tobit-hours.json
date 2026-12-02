@@ -1,0 +1,40 @@
+{
+  "id": "tobit-hours",
+  "model_id": "Tobit",
+  "title": "工作时间左归并 Tobit",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "工时/支出在 0 处归并的 Tobit。"
+  },
+  "design_summary": "左归并连续潜变量；报告归并点设定。",
+  "identification": "正态与归并假设。",
+  "required_roles": {
+    "y": "hours",
+    "x": [
+      "educ",
+      "age"
+    ]
+  },
+  "keywords": [
+    "tobit",
+    "归并",
+    "删失",
+    "工时",
+    "censored"
+  ],
+  "column_aliases": {
+    "y": [
+      "hours",
+      "expenditure",
+      "工时",
+      "支出"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

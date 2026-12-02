@@ -1,0 +1,33 @@
+{
+  "id": "dml-irm-classic",
+  "model_id": "DoubleML-IRM",
+  "title": "IRM 二元处理",
+  "kind": "classic_design",
+  "study": {
+    "authors": "DoubleML IRM",
+    "year": "—",
+    "question": "二元处理 ATE？"
+  },
+  "design_summary": "treatment 须 0/1。",
+  "identification": "IRM 设定。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "treatment": [
+      "d",
+      "treat"
+    ],
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "doubleml",
+    "irm",
+    "二元处理"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "warnings": []
+}

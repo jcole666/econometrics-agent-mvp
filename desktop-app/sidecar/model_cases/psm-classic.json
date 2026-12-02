@@ -1,0 +1,34 @@
+{
+  "id": "psm-classic",
+  "model_id": "PSM",
+  "title": "培训项目处理效应",
+  "kind": "classic_design",
+  "study": {
+    "authors": "PSM 应用",
+    "year": "—",
+    "question": "处理组 ATT？"
+  },
+  "design_summary": "倾向得分最近邻匹配。",
+  "identification": "可观测选择。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "treatment": [
+      "treat"
+    ],
+    "x": [
+      "x1",
+      "x2"
+    ]
+  },
+  "keywords": [
+    "psm",
+    "匹配",
+    "倾向得分",
+    "att"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "warnings": []
+}

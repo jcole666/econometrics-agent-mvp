@@ -31,6 +31,8 @@ class ModelRequest(BaseModel):
     policy_period: float | None = Field(None, description="DID 政策实施年份；为空时模板保留 TODO 占位。")
     cutoff: float | None = Field(None, description="RDD 断点；为空时按 0 处理。")
     bandwidth: float | None = Field(None, description="RDD 带宽；为空时退化为 running 变量标准差。")
+    selection_column: str | None = Field(None, description="Heckman 选择方程 0/1 指示（是否进入结果方程）")
+    quantile: float | None = Field(0.5, description="分位数回归目标分位，默认 0.5")
     llm_config: LLMConfig | None = None
 
 
@@ -59,6 +61,16 @@ class ChatContext(BaseModel):
     recommended_model: str | None = None
     generated_code: str | None = None
     model_results: dict | None = None
+    matched_cases: list[dict] = Field(default_factory=list, description="表格/问题与本地案例相似度 top-k")
+    research_question: str | None = None
+    project_memory: dict | None = Field(
+        None,
+        description="有界项目记忆：字典进度、HEAD/最近 runs、冻结点/批 id、missing_checks",
+    )
+    missing_checks: list[str] = Field(
+        default_factory=list,
+        description="对照指南 required_tests 尚未覆盖的检验提示",
+    )
 
 
 class ChatRequest(BaseModel):
@@ -90,6 +102,9 @@ class ColumnInfo(BaseModel):
 class InferVariablesRequest(BaseModel):
     research_question: str
     columns: list[ColumnInfo]
+    model_id: str | None = Field(None, description="选定模型时用于案例匹配")
+    merge_case_match: bool = Field(True, description="是否与 /cases/match 的 apply_payload 合并")
+    structure_hints: dict | None = Field(None, description="画像结构线索（panel/binary 等）")
     llm_config: LLMConfig | None = None
 
 
@@ -101,9 +116,56 @@ class InferVariablesResponse(BaseModel):
     treatment_column: str | None = None
     running_variable: str | None = None
     instrument_variable: str | None = None
+    selection_column: str | None = None
+    policy_period: float | None = None
+    quantile: float | None = None
+    cutoff: float | None = None
+    bandwidth: float | None = None
+    hints: list[str] = Field(default_factory=list, description="识别提示（断点变量等），供人矫正")
     reasoning: str
     provider: str = "rules"
     maas_error: str | None = None
+    matched_case_id: str | None = None
+
+
+class CaseMatchRequest(BaseModel):
+    research_question: str = ""
+    columns: list[str] = Field(default_factory=list)
+    model_id: str | None = None
+    case_id: str | None = Field(None, description="指定案例时直接生成 apply_payload")
+    structure_hints: dict | None = None
+    top_k: int = Field(3, ge=1, le=10)
+
+
+class CaseMatchItem(BaseModel):
+    case_id: str
+    id: str | None = None
+    model_id: str | None = None
+    title: str | None = None
+    kind: str | None = None
+    score: float = 0.0
+    similarity: float | None = None
+    score_parts: dict | None = None
+    design_summary: str | None = None
+    identification: str | None = None
+    study: dict | str | None = None
+    suggested_mapping: dict | None = None
+    suggested_params: dict | None = None
+    warnings: list[str] = Field(default_factory=list)
+
+
+class CaseMatchResponse(BaseModel):
+    status: str
+    message: str | None = None
+    matches: list[CaseMatchItem] = Field(default_factory=list)
+    apply_payload: dict | None = None
+    llm_context: str | None = None
+
+
+class CaseDetailResponse(BaseModel):
+    status: str
+    case: dict | None = None
+    message: str | None = None
 
 
 class CoefficientResult(BaseModel):
@@ -114,6 +176,7 @@ class CoefficientResult(BaseModel):
     p_value: float | None = None
     ci_lower: float | None = None
     ci_upper: float | None = None
+    unit_display: str | None = Field(None, description="变量单位展示；未确认时为「待核」")
 
 
 class ModelRunResults(BaseModel):
@@ -131,6 +194,7 @@ class RunModelResponse(BaseModel):
     success: bool
     results: ModelRunResults | None = None
     warnings: list[str] = Field(default_factory=list)
+    diagnostics: dict = Field(default_factory=dict, description="进阶诊断：VIF/残差/类别平衡等")
     error: str | None = None
     execution_status: str = Field("executed", description="executed=已真实估计；planned=仅提供代码方案")
     code_template: str | None = Field(None, description="未能真实运行时给出的可运行代码模板")
@@ -141,6 +205,8 @@ class ReportRequest(BaseModel):
     model_type: str
     model_results: dict | None = None
     inference_notes: str | None = None
+    diagnostics: dict | None = None
+    warnings: list[str] = Field(default_factory=list)
     llm_config: LLMConfig | None = None
 
 
@@ -160,11 +226,21 @@ class VariableDictEntry(BaseModel):
     description: str | None = None
     type: str = Field("unknown", description="numeric/category/binary/datetime/text/unknown")
     unit: str | None = None
+    price_basis: str | None = Field(None, description="current/constant/na")
+    stat_basis: str | None = Field(None, description="total/per_capita/index/rate/other")
+    population_basis: str | None = Field(None, description="resident/hukou/na")
     value_labels: dict[str, str] = Field(default_factory=dict)
     confidence: float | None = None
     confirmed: bool = False
     source: str = Field("ai", description="ai/user/mixed")
+    unit_source: str = Field("none", description="rule/model/user/none")
     updated_at: str = Field(default_factory=lambda: _now_iso())
+
+    def unit_display(self) -> str:
+        """未确认或空单位一律「待核」，供变量卡/系数表/报告同步。"""
+        if not self.confirmed or not (self.unit or "").strip():
+            return "待核"
+        return self.unit.strip()  # type: ignore[union-attr]
 
 
 class VariableDictionary(BaseModel):
@@ -285,6 +361,8 @@ class ModelRunConfig(BaseModel):
     treatment_column: str | None = None
     running_variable: str | None = None
     instrument_variable: str | None = None
+    selection_column: str | None = None
+    quantile: float | None = None
 
 
 class ModelRunRecord(BaseModel):
@@ -300,6 +378,9 @@ class ModelRunRecord(BaseModel):
     result: RunModelResponse
     diagnostics: dict = Field(default_factory=dict)
     ai_explanation: ModelExplanation | None = None
+    checkpoint_id: str | None = None
+    batch_id: str | None = None
+    spec_id: str | None = None
 
 
 class ModelRunCreateRequest(BaseModel):
@@ -313,6 +394,95 @@ class ModelRunCreateRequest(BaseModel):
     result: RunModelResponse
     diagnostics: dict | None = None
     ai_explanation: ModelExplanation | None = None
+    checkpoint_id: str | None = None
+    batch_id: str | None = None
+    spec_id: str | None = None
+
+
+class CheckpointCreateRequest(BaseModel):
+    project_id: str = ""
+    dataset_id: str
+    dataset_hash: str = ""
+    dictionary_version: int = 1
+    dictionary_snapshot: VariableDictionary | None = None
+    research_question: str = ""
+    model_defaults: dict = Field(default_factory=dict)
+
+
+class CheckpointRecord(BaseModel):
+    checkpoint_id: str
+    project_id: str
+    dataset_id: str
+    dataset_hash: str = ""
+    dictionary_version: int = 1
+    dictionary_snapshot: VariableDictionary | None = None
+    research_question: str = ""
+    model_defaults: dict = Field(default_factory=dict)
+    created_at: str = Field(default_factory=lambda: _now_iso())
+    readonly: bool = True
+
+
+class BatchSpec(BaseModel):
+    spec_id: str
+    model: str
+    y: str
+    x: list[str] = Field(default_factory=list)
+    controls: list[str] = Field(default_factory=list)
+    params: dict = Field(default_factory=dict)
+    run_id: str | None = None
+    status: str = Field("queued", description="queued/running/completed/failed")
+    error: str | None = None
+
+
+class BatchCreateRequest(BaseModel):
+    checkpoint_id: str
+    intent: str = Field(..., description="confirmatory/exploratory")
+    specs: list[dict] = Field(default_factory=list)
+    dataset_csv_base64: str | None = Field(
+        None, description="可选：utf-8 CSV 的 base64；测试或无上传文件时使用"
+    )
+
+
+class BatchRecord(BaseModel):
+    batch_id: str
+    checkpoint_id: str
+    dataset_id: str
+    intent: str
+    spec_count: int
+    expected_false_positives: float
+    status: str = "queued"
+    specs: list[BatchSpec] = Field(default_factory=list)
+    created_at: str = Field(default_factory=lambda: _now_iso())
+
+
+class BatchCompareRequest(BaseModel):
+    spec_ids: list[str] = Field(default_factory=list)
+
+
+class RddScanRequest(BaseModel):
+    y: str
+    columns: list[str] = Field(default_factory=list)
+    alpha: float = 0.05
+    min_side_n: int = 20
+    bandwidth: float | None = None
+
+
+class RddCandidate(BaseModel):
+    running_column: str
+    cutoff: float
+    n_left: int
+    n_right: int
+    jump: float | None = None
+    jump_p: float | None = None
+    bandwidth: float | None = None
+    manipulation_note: str = ""
+    recommended: bool = False
+
+
+class IvIdentifyRequest(BaseModel):
+    research_question: str = ""
+    candidate_variables: list[str] = Field(default_factory=list)
+    context: str = ""
 
 
 class ModelRunListResponse(BaseModel):

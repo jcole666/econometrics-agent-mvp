@@ -1,0 +1,33 @@
+{
+  "id": "spatial-error-synth",
+  "model_id": "SpatialError",
+  "title": "合成 SEM golden",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "spatial-error golden。"
+  },
+  "design_summary": "需权重。",
+  "identification": "SEM。",
+  "required_roles": {
+    "y": "y",
+    "x": [
+      "x"
+    ]
+  },
+  "keywords": [
+    "sem",
+    "空间误差"
+  ],
+  "column_aliases": {
+    "y": [
+      "y"
+    ]
+  },
+  "fixture_path": "docs/expert-round-2026-12/03-models/spatial-error/golden/data.csv",
+  "suggested_params": {},
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

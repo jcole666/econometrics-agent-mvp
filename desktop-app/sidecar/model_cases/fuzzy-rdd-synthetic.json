@@ -1,0 +1,33 @@
+{
+  "id": "fuzzy-rdd-synthetic",
+  "model_id": "Fuzzy RDD",
+  "title": "RDD golden + 处理列",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "模糊断点练习？"
+  },
+  "design_summary": "running 与 fuzzy 处理。",
+  "identification": "教学。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "running": [
+      "running"
+    ],
+    "treatment": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "fuzzy rdd"
+  ],
+  "column_aliases": {},
+  "suggested_params": {
+    "cutoff": 0.0
+  },
+  "fixture_path": "docs/expert-round-2026-12/03-models/rdd/golden/data.csv",
+  "warnings": []
+}

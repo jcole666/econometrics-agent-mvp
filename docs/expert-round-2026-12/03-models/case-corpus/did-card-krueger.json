@@ -1,0 +1,60 @@
+{
+  "id": "did-card-krueger",
+  "model_id": "DID",
+  "title": "最低工资式双重差分设计",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "Card & Krueger (1994) 设计复述：新泽西提薪 vs 宾州对照的就业变化。"
+  },
+  "design_summary": "处理组×政策后交互；需平行趋势论证与聚类。",
+  "identification": "平行趋势 + 无预期/无同期混淆。",
+  "required_roles": {
+    "y": "employment",
+    "treatment": "treat",
+    "time": "year",
+    "entity": "store"
+  },
+  "keywords": [
+    "did",
+    "双重差分",
+    "政策",
+    "试点",
+    "最低工资",
+    "处理组",
+    "对照"
+  ],
+  "column_aliases": {
+    "y": [
+      "employment",
+      "就业",
+      "y"
+    ],
+    "treatment": [
+      "treat",
+      "treated",
+      "policy",
+      "处理",
+      "政策"
+    ],
+    "time": [
+      "year",
+      "年份",
+      "post"
+    ],
+    "entity": [
+      "id",
+      "store",
+      "city",
+      "城市"
+    ]
+  },
+  "suggested_params": {
+    "policy_period_hint": "政策实施年份，填入 time 列中的实施时点"
+  },
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

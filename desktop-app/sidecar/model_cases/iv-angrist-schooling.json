@@ -1,0 +1,51 @@
+{
+  "id": "iv-angrist-schooling",
+  "model_id": "IV-2SLS",
+  "title": "义务教育法式工具变量设计",
+  "kind": "classic_design",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "Angrist–Krueger 类设计复述：季度出生/义务教育法工具教育对工资。"
+  },
+  "design_summary": "内生教育 + 外生工具；需相关与排除限制制度论证。",
+  "identification": "工具只通过内生 X 影响 Y。",
+  "required_roles": {
+    "y": "wage",
+    "x": [
+      "educ"
+    ],
+    "instrument": "qob"
+  },
+  "keywords": [
+    "iv",
+    "2sls",
+    "工具变量",
+    "内生",
+    "教育",
+    "排除限制"
+  ],
+  "column_aliases": {
+    "y": [
+      "wage",
+      "工资",
+      "收入"
+    ],
+    "x": [
+      "educ",
+      "教育"
+    ],
+    "instrument": [
+      "iv",
+      "z",
+      "instrument",
+      "工具",
+      "qob"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

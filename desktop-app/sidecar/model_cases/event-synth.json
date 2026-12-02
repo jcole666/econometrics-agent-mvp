@@ -1,0 +1,41 @@
+{
+  "id": "event-synth",
+  "model_id": "Event Study",
+  "title": "合成事件研究练习",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "基于 DID golden 的事件窗练习。"
+  },
+  "design_summary": "policy_period + 动态系数。",
+  "identification": "政策前系数。",
+  "required_roles": {
+    "y": "y",
+    "entity": "id",
+    "time": "year",
+    "treatment": "treat"
+  },
+  "keywords": [
+    "事件研究",
+    "动态"
+  ],
+  "column_aliases": {
+    "treatment": [
+      "treat"
+    ],
+    "time": [
+      "year"
+    ],
+    "entity": [
+      "id"
+    ]
+  },
+  "suggested_params": {
+    "policy_period": 2015
+  },
+  "fixture_path": "docs/expert-round-2026-12/03-models/did/golden/data.csv",
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

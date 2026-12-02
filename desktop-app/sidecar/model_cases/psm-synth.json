@@ -1,0 +1,36 @@
+{
+  "id": "psm-synth",
+  "model_id": "PSM",
+  "title": "合成 PSM 练习",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "匹配 ATT 练习。"
+  },
+  "design_summary": "treat 0/1 + 协变量。",
+  "identification": "条件独立。",
+  "required_roles": {
+    "y": "y",
+    "treatment": "treat",
+    "x": [
+      "x"
+    ]
+  },
+  "keywords": [
+    "psm",
+    "倾向得分",
+    "匹配"
+  ],
+  "column_aliases": {
+    "treatment": [
+      "treat",
+      "处理"
+    ]
+  },
+  "suggested_params": {},
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

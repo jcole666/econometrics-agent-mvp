@@ -1,0 +1,37 @@
+{
+  "id": "fuzzy-rdd-classic",
+  "model_id": "Fuzzy RDD",
+  "title": "义务教育强加入学（设计范式）",
+  "kind": "classic_design",
+  "study": {
+    "authors": "模糊 RDD 教学",
+    "year": "—",
+    "question": "断点改变入学概率时教育年限效应？"
+  },
+  "design_summary": "cutoff 改变处理概率；above×running 作工具。",
+  "identification": "LATE for compliers。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "running": [
+      "birthday",
+      "score"
+    ],
+    "treatment": [
+      "enroll",
+      "treat"
+    ]
+  },
+  "keywords": [
+    "fuzzy",
+    "模糊",
+    "rdd",
+    "late"
+  ],
+  "column_aliases": {},
+  "suggested_params": {
+    "cutoff": 0.0
+  },
+  "warnings": []
+}

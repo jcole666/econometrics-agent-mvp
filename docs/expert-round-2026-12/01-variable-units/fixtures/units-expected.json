@@ -1,0 +1,56 @@
+{
+  "dataset_id": "units-sample",
+  "notes": "推断后期望：可为建议值，confirmed 必须为 false；不得出现系统自行确认。",
+  "entries": {
+    "创新指数": {
+      "unit": "无量纲指数",
+      "stat_basis": "index",
+      "price_basis": "na",
+      "population_basis": "na",
+      "unit_source": "rule",
+      "confirmed": false
+    },
+    "数字经济发展指数": {
+      "unit": "无量纲指数",
+      "stat_basis": "index",
+      "price_basis": "na",
+      "population_basis": "na",
+      "unit_source": "rule",
+      "confirmed": false
+    },
+    "宽带接入率": {
+      "unit": "%",
+      "stat_basis": "rate",
+      "price_basis": "na",
+      "population_basis": "na",
+      "unit_source": "rule",
+      "confirmed": false
+    },
+    "人均GDP_万元": {
+      "unit": "万元",
+      "stat_basis": "per_capita",
+      "price_basis": null,
+      "population_basis": null,
+      "unit_source": "rule",
+      "confirmed": false,
+      "note": "价值口径与人口口径可建议常住/当年价，但仍须 confirmed=false"
+    },
+    "常住人口_万人": {
+      "unit": "万人",
+      "stat_basis": "total",
+      "population_basis": "resident",
+      "unit_source": "rule",
+      "confirmed": false
+    }
+  },
+  "negative_cases": [
+    {
+      "id": "no-silent-fill",
+      "assert": "若某列 unit 推断失败，必须保持 null，禁止写入占位单位冒充已识别"
+    },
+    {
+      "id": "no-auto-confirm",
+      "assert": "任何规则/模型路径不得输出 confirmed=true"
+    }
+  ]
+}

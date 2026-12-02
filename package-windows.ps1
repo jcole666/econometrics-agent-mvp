@@ -1,5 +1,6 @@
 param(
     [switch]$RebuildSidecar,
+    [switch]$ForceRebuild,
     [switch]$SkipNpmInstall
 )
 
@@ -11,6 +12,10 @@ $argsList = @()
 
 if ($RebuildSidecar) {
     $argsList += "-RebuildSidecar"
+}
+
+if ($ForceRebuild) {
+    $argsList += "-ForceRebuild"
 }
 
 if ($SkipNpmInstall) {

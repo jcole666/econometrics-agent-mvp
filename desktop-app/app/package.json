@@ -1,6 +1,6 @@
 {
   "name": "econometrics-agent-workbench",
-  "version": "0.9.0",
+  "version": "0.10.3",
   "description": "Desktop workbench for econometric model selection, execution, and reporting.",
   "author": "jcole666",
   "private": true,
@@ -14,7 +14,9 @@
     "dev:electron": "tsc -p tsconfig.node.json && electron .",
     "build": "tsc --noEmit && vite build && tsc -p tsconfig.node.json",
     "package:win": "npm run build && electron-builder --win portable",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit"
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.1.1",
@@ -30,7 +32,8 @@
     "@types/react-dom": "^18.3.7",
     "electron": "39.8.10",
     "electron-builder": "^26.15.3",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
   },
   "build": {
     "appId": "com.econometrics.agent.workbench",

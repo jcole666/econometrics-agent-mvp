@@ -1,0 +1,36 @@
+{
+  "id": "dml-plr-synth",
+  "model_id": "DoubleML-PLR",
+  "title": "合成 DoubleML-PLR",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "doubleml-plr golden。"
+  },
+  "design_summary": "高维控制 PLR。",
+  "identification": "交叉拟合。",
+  "required_roles": {
+    "y": "y",
+    "treatment": "d",
+    "x": [
+      "x1"
+    ]
+  },
+  "keywords": [
+    "dml",
+    "plr",
+    "双重机器"
+  ],
+  "column_aliases": {
+    "treatment": [
+      "d",
+      "treat"
+    ]
+  },
+  "fixture_path": "docs/expert-round-2026-12/03-models/doubleml-plr/golden/data.csv",
+  "suggested_params": {},
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "status": "ok",
+  "min_candidates": 1,
+  "running_column": "running",
+  "approx_cutoff": 0.0,
+  "tol_cutoff": 0.35
+}

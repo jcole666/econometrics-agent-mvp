@@ -25,7 +25,18 @@ from sidecar.services import project_store
 from sidecar.services.maas_client import MaasUnavailable, llm_provider_name, maas_chat, parse_json_content
 
 SEMANTIC_TYPES = {"numeric", "category", "binary", "datetime", "text", "unknown"}
-MERGEABLE_FIELDS = {"label", "description", "type", "unit", "value_labels", "confidence"}
+MERGEABLE_FIELDS = {
+    "label",
+    "description",
+    "type",
+    "unit",
+    "price_basis",
+    "stat_basis",
+    "population_basis",
+    "value_labels",
+    "confidence",
+    "unit_source",
+}
 
 _CJK = re.compile(r"[\u4e00-\u9fff]")
 _CODE_NAME = re.compile(r"^(?:[A-Za-z]{1,4}\d{1,4}|(?:var|v|x|y|q|col|field|item)[_\-]?\d{1,4})$", re.IGNORECASE)
@@ -73,6 +84,28 @@ def _guess_unit(name: str) -> str | None:
     for marker, unit in _UNIT_MARKERS:
         if marker in name:
             return unit
+    if "指数" in name:
+        return "无量纲指数"
+    return None
+
+
+def _guess_stat_basis(name: str) -> str | None:
+    if "人均" in name:
+        return "per_capita"
+    if "指数" in name:
+        return "index"
+    if "率" in name or "%" in name or "占比" in name:
+        return "rate"
+    if "人口" in name or "产值" in name or "支出" in name:
+        return "total"
+    return None
+
+
+def _guess_population_basis(name: str) -> str | None:
+    if "常住" in name:
+        return "resident"
+    if "户籍" in name:
+        return "hukou"
     return None
 
 
@@ -129,16 +162,21 @@ def _rule_entry(column: dict) -> VariableDictEntry:
 
     description = _guess_description(name, kind)
 
+    unit = _guess_unit(name)
     return VariableDictEntry(
         column=name,
         label=label,
         description=description,
         type=_semantic_type(column),
-        unit=_guess_unit(name),
+        unit=unit,
+        price_basis=None,
+        stat_basis=_guess_stat_basis(name),
+        population_basis=_guess_population_basis(name),
         value_labels={},
         confidence=confidence,
         confirmed=False,
         source="ai",
+        unit_source="rule" if unit or _guess_stat_basis(name) else "none",
         updated_at=_now_iso(),
     )
 
@@ -172,6 +210,10 @@ def infer_dictionary(request: VariableDictInferRequest) -> VariableDictInferResp
                     "label": prior.label or rule.label,
                     "description": prior.description or rule.description,
                     "unit": prior.unit or rule.unit,
+                    "price_basis": prior.price_basis or rule.price_basis,
+                    "stat_basis": prior.stat_basis or rule.stat_basis,
+                    "population_basis": prior.population_basis or rule.population_basis,
+                    "unit_source": prior.unit_source if prior.unit_source != "none" else rule.unit_source,
                     "value_labels": prior.value_labels or rule.value_labels,
                     "confirmed": False if not _has_description(prior) else prior.confirmed,
                     "source": "ai",
@@ -259,6 +301,12 @@ def _merge_llm_entries(entries: dict[str, VariableDictEntry], llm_entries: list[
         unit = item.get("unit")
         if isinstance(unit, str) and unit.strip() and (not entry.unit or not entry.confirmed):
             update["unit"] = unit.strip()[:20]
+            update["unit_source"] = "model"
+        for field in ("price_basis", "stat_basis", "population_basis"):
+            value = item.get(field)
+            if isinstance(value, str) and value.strip() and (not getattr(entry, field) or not entry.confirmed):
+                update[field] = value.strip()[:20]
+                update["unit_source"] = update.get("unit_source") or "model"
         value_labels = item.get("value_labels")
         if isinstance(value_labels, dict) and value_labels and (not entry.value_labels or not entry.confirmed):
             update["value_labels"] = {str(key): str(value)[:40] for key, value in list(value_labels.items())[:20]}
@@ -521,6 +569,7 @@ def confirm_patches(dataset_id: str, dataset_hash: str, patches: list[VariableDi
         # 用户经手的一律标记为用户来源并置为已确认。
         update["confirmed"] = True
         update["source"] = "user" if entry.source in {"user", "mixed"} else "mixed"
+        update["unit_source"] = "user"
         update["updated_at"] = _now_iso()
         entries[column] = entry.model_copy(update=update)
 

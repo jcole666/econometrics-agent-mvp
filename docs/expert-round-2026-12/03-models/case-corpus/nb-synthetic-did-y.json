@@ -1,0 +1,30 @@
+{
+  "id": "nb-synthetic-did-y",
+  "model_id": "Negative Binomial",
+  "title": "合成 NB 练习",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "本仓库",
+    "year": "2026",
+    "question": "计数 y 回归？"
+  },
+  "design_summary": "复用 did golden 作 NB 跑通。",
+  "identification": "教学。",
+  "required_roles": {
+    "y": [
+      "y"
+    ],
+    "x": [
+      "x1",
+      "x2"
+    ]
+  },
+  "keywords": [
+    "negative binomial",
+    "计数"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "fixture_path": "docs/expert-round-2026-12/03-models/did/golden/data.csv",
+  "warnings": []
+}

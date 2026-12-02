@@ -1,0 +1,40 @@
+{
+  "id": "scm-classic-abadie",
+  "model_id": "Synthetic Control",
+  "title": "加州控烟（设计复述）",
+  "kind": "classic_design",
+  "study": {
+    "authors": "Abadie et al.",
+    "year": "2010",
+    "question": "加州控烟法对人均消费的影响？"
+  },
+  "design_summary": "单处理单位 + 供体加权拟合预处理路径。",
+  "identification": "供体拟合与安慰剂对照。",
+  "required_roles": {
+    "y": [
+      "cigsale",
+      "consumption"
+    ],
+    "entity": [
+      "state",
+      "entity"
+    ],
+    "time": [
+      "year"
+    ],
+    "treatment": [
+      "treat"
+    ]
+  },
+  "keywords": [
+    "合成控制",
+    "synthetic",
+    "scm",
+    "abadie"
+  ],
+  "column_aliases": {},
+  "suggested_params": {
+    "policy_period": 1988
+  },
+  "warnings": []
+}

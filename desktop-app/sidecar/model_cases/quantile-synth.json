@@ -1,0 +1,37 @@
+{
+  "id": "quantile-synth",
+  "model_id": "Quantile Regression",
+  "title": "合成分位数练习",
+  "kind": "synthetic_fixture",
+  "study": {
+    "authors": "",
+    "year": "",
+    "question": "指定分位回归。"
+  },
+  "design_summary": "默认 q=0.5。",
+  "identification": "条件分位。",
+  "required_roles": {
+    "y": "y",
+    "x": [
+      "x"
+    ]
+  },
+  "keywords": [
+    "分位数",
+    "quantile",
+    "中位数"
+  ],
+  "column_aliases": {
+    "y": [
+      "y",
+      "wage"
+    ]
+  },
+  "suggested_params": {
+    "quantile": 0.5
+  },
+  "fixture_path": null,
+  "warnings": [
+    "教学设计卡片：只复述识别结构，不提供可引用的估计数值或 DOI。"
+  ]
+}

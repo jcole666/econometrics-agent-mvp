@@ -1,0 +1,31 @@
+{
+  "id": "tobit-classic-hours",
+  "model_id": "Tobit",
+  "title": "角点堆积的劳动小时",
+  "kind": "classic_design",
+  "study": {
+    "authors": "Tobit 经典",
+    "year": "—",
+    "question": "小时数在零处归并如何建模？"
+  },
+  "design_summary": "左侧归并；潜变量>0 才观测。",
+  "identification": "归并机制假设。",
+  "required_roles": {
+    "y": [
+      "hours",
+      "workhours"
+    ],
+    "x": [
+      "wage",
+      "age"
+    ]
+  },
+  "keywords": [
+    "tobit",
+    "归并",
+    "删失"
+  ],
+  "column_aliases": {},
+  "suggested_params": {},
+  "warnings": []
+}

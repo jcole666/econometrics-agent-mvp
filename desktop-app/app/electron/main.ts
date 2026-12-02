@@ -439,6 +439,26 @@ function installIpcHandlers() {
     return { ok: true, filePath: result.filePath };
   });
 
+  ipcMain.handle("save-binary-file", async (_event, payload: { fileName?: string; base64?: string; title?: string } = {}) => {
+    const base64 = payload.base64 || "";
+    if (!base64.trim()) {
+      return { ok: false, canceled: false, error: "没有可导出的二进制内容。" };
+    }
+    const result = await dialog.showSaveDialog({
+      title: payload.title || "导出文件",
+      defaultPath: path.join(app.getPath("documents"), fileName(payload.fileName, "分析报告.docx")),
+      filters: [
+        { name: "Word", extensions: ["docx"] },
+        { name: "All Files", extensions: ["*"] }
+      ]
+    });
+    if (result.canceled || !result.filePath) {
+      return { ok: false, canceled: true };
+    }
+    await fs.writeFile(result.filePath, Buffer.from(base64, "base64"));
+    return { ok: true, filePath: result.filePath };
+  });
+
   ipcMain.handle("save-report-pdf", async (_event, payload: SavePdfPayload = {}) => {
     const markdown = payload.markdown || "";
     if (!markdown.trim()) {
