@@ -348,7 +348,6 @@ function FloatingTreeDialog({
         <div className="version-tree-dialog-head is-draggable" onPointerDown={beginMove}>
           <div>
             <strong>探究路径</strong>
-            <p className="note">真实 DAG：检查点 → 运行；parent 分叉；同批并排。HEAD 在左主干。</p>
           </div>
           <button type="button" className="secondary" onClick={onClose} onPointerDown={(event) => event.stopPropagation()}>
             关闭

@@ -256,17 +256,16 @@ export function VersionTree({
                 </>
               ) : null}
             </aside>
-          ) : (
-            <p className="version-tree-hint">
-              {compact
-                ? "迷你版本图：菱形=冻结点，圆点=运行"
-                : truncated
-                  ? `仅显示最近 ${recentRuns.length} 次运行（共 ${runs.length}）；悬停节点可看完整 Y/X`
-                  : "真实 DAG：菱形=冻结点，圆点=运行；悬停可看详情，改设定再跑才会新增节点"}
-            </p>
-          )}
+          ) : null}
         </div>
       </div>
+      <p className="version-tree-hint">
+        {compact
+          ? "迷你版本图：菱形=冻结点，圆点=运行"
+          : truncated
+            ? `仅显示最近 ${recentRuns.length} 次运行（共 ${runs.length}）；悬停节点可看完整 Y/X`
+            : "菱形=冻结点，圆点=运行；悬停可看详情，改设定再跑才会新增节点"}
+      </p>
     </div>
   );
 }

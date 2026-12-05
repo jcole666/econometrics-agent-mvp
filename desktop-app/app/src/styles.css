@@ -670,13 +670,14 @@ body.resizing-panels * {
   margin-top: 8px;
 }
 .version-tree-hint {
-  position: absolute;
-  left: 12px;
-  bottom: 8px;
   margin: 0;
+  padding: 0 4px;
   color: #8a9690;
   font-size: 11px;
-  pointer-events: none;
+  line-height: 1.45;
+}
+.variable-hints-footer {
+  margin-top: 10px;
 }
 @keyframes version-hover-in {
   from {

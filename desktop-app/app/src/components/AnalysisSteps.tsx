@@ -333,7 +333,6 @@ function AnalysisStepPanelsInner(props: AnalysisStepsProps) {
       ) : activeStep === 2 ? (
         <Step2VariablesPanel
           infer={infer}
-          recommend={recommend}
           runAutofill={runAutofill}
           isWorking={isWorking}
           aiSuggested={aiSuggested}
@@ -343,7 +342,6 @@ function AnalysisStepPanelsInner(props: AnalysisStepsProps) {
           dependentVariable={dependentVariable}
           dependentVariablePlaceholder={dependentVariablePlaceholder}
           setDependentVariable={setDependentVariable}
-          independentInputRef={independentInputRef}
           independentVariables={independentVariables}
           independentVariablesPlaceholder={independentVariablesPlaceholder}
           setIndependentVariables={setIndependentVariables}
@@ -605,7 +603,6 @@ export function Step1DataPanel(props: Step1DataPanelProps) {
 export type Step2VariablesPanelProps = Pick<
   AnalysisStepsProps,
   | "infer"
-  | "recommend"
   | "runAutofill"
   | "isWorking"
   | "aiSuggested"
@@ -615,7 +612,6 @@ export type Step2VariablesPanelProps = Pick<
   | "dependentVariable"
   | "dependentVariablePlaceholder"
   | "setDependentVariable"
-  | "independentInputRef"
   | "independentVariables"
   | "independentVariablesPlaceholder"
   | "setIndependentVariables"
@@ -645,7 +641,6 @@ export type Step2VariablesPanelProps = Pick<
 export function Step2VariablesPanel(props: Step2VariablesPanelProps) {
   const {
     infer,
-    recommend,
     runAutofill,
     isWorking,
     aiSuggested,
@@ -655,7 +650,6 @@ export function Step2VariablesPanel(props: Step2VariablesPanelProps) {
     dependentVariable,
     dependentVariablePlaceholder,
     setDependentVariable,
-    independentInputRef,
     independentVariables,
     independentVariablesPlaceholder,
     setIndependentVariables,
@@ -688,7 +682,7 @@ export function Step2VariablesPanel(props: Step2VariablesPanelProps) {
     <div className="dynamic-stack">
       <Panel title="变量配置" icon={<Wand2 size={17} />}>
         <div className="inline-variable-form">
-          <div className="action-row action-row-3" role="group" aria-label="变量辅助操作">
+          <div className="action-row" role="group" aria-label="变量辅助操作">
             <button type="button" onClick={infer} disabled={isWorking} title="根据研究问题推断 Y / X 与面板角色列">
               <Sparkles size={16} />
               <span>识别 Y/X</span>
@@ -702,23 +696,7 @@ export function Step2VariablesPanel(props: Step2VariablesPanelProps) {
               <Sparkles size={16} />
               <span>对照案例补全</span>
             </button>
-            <button type="button" onClick={recommend} disabled={isWorking} title="根据已填变量推荐模型（也可在第 3 步做）">
-              <Cpu size={16} />
-              <span>推荐模型</span>
-            </button>
           </div>
-          <p className="note field-hint">
-            三个按钮分工：识别 Y/X → 对照案例补全角色 → 推荐模型。都从下方下拉里选列，不必手打。
-          </p>
-          {autofillHints.length ? (
-            <ul className="note">
-              {autofillHints.map((hint) => (
-                <li key={hint}>{hint}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="note">先点「识别 Y/X」或手动从下拉选择；填好后再点「推荐模型」。</p>
-          )}
           <label className="field">
             <span>
               被解释变量 Y
@@ -795,9 +773,19 @@ export function Step2VariablesPanel(props: Step2VariablesPanelProps) {
             <Input label="RDD bandwidth" value={rddBandwidth} onChange={setRddBandwidth} />
           </div>
           <VariableColumnReference profile={profile} />
+          {autofillHints.length ? (
+            <ul className="note variable-hints-footer">
+              {autofillHints.map((hint) => (
+                <li key={hint}>{hint}</li>
+              ))}
+            </ul>
+          ) : null}
+          <p className="note variable-hints-footer">
+            先选好 Y / X 与角色列；模型推荐请到第 3 步「形成模型路径」。
+          </p>
         </div>
       </Panel>
-      <p className="note">字段含义在第 1 步已由 AI 填写；这里只需确认 Y / X 角色与进阶列。</p>
+      <p className="note">字段含义可在第 1 步核对；这里确认 Y / X 角色与进阶列。</p>
     </div>
   );
 }
