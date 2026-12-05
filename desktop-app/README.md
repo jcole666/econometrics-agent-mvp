@@ -2,7 +2,7 @@
 
 桌面版计量建模工作台。Electron 管窗口生命周期，Python sidecar 管本地数据分析、估计、RAG、报告。
 
-**产品版本：v0.10.3** · 能力事实来源：仓库根目录 [`docs/capability-matrix.md`](../docs/capability-matrix.md)
+**产品版本：v0.10.3** · 功能一览：仓库根目录 [`docs/capability-matrix.md`](../docs/capability-matrix.md)
 
 ## 目录
 
@@ -11,16 +11,16 @@ app/          React 界面 + Electron 主进程（当前 package.json = 0.10.3�
 sidecar/      FastAPI 本地分析服务
 examples/     示例数据
 scripts/      构建 / 打包脚本
-docs/roadmap.md   规划备忘（非宣称清单）
+docs/roadmap.md   规划备忘
 ```
 
-## 已具备的主线能力（摘要）
+## 主线能力（摘要）
 
-- 22 模型可估计；变量字典与自填；冻结点 + 批并行；真实版本 DAG
-- 指南/案例本地 RAG；IV/DID/RDD skill；VIF/残差/类别平衡诊断
-- 报告 MD / PDF / Word；聊天可带项目记忆与 missing_checks
+- 22 模型可估计；变量字典与建议填写；冻结点 + 批并行；版本图
+- 指南 / 案例本地检索；IV / DID / RDD 识别助手；VIF / 残差 / 类别平衡诊断
+- 报告 MD / PDF / Word；聊天可带项目记忆与检验缺口提示
 
-细节与诚实边界以能力矩阵为准。
+细节见能力矩阵。
 
 ## 打包
 

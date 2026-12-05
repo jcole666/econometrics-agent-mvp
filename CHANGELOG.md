@@ -8,7 +8,8 @@
 - CI：前端 job 增加 `npm run test` 与版本图边语义脚本。
 - 聊天无 Key fallback：skill 优先；UI 配置不全时可用环境变量 Key；否则本地指令/`actions` + 上下文摘要（`provider: local-fallback`）。
 - 打包：干净 clone 自动建 `.venv` 并装依赖；默认复用 sidecar；`-RebuildSidecar -ForceRebuild` 可强制重建；无 `node_modules` 时优先 `npm ci`。
-- 文档合并（续）：吸收模型组 `docs_models`——新增 `docs/model-guide.md` v3.2（九模型深讲 + 其余 13 个产品模型按同一十节骨架深挖，含检验表/设定/实现边界）；对拍 CSV 入 `sidecar/tests/fixtures/docs_models/`；矩阵/用户指南差分更新，不整篇覆盖宣称源；sidecar `model_guides` 22 份与 RAG 六节对齐加深；Logit/Probit 导出 AME（`marginal_effects`）。
+- 文档合并（续）：吸收模型组 `docs_models`——新增 `docs/model-guide.md`（九模型深讲 + 其余产品模型同结构展开）；对拍 CSV 入 `sidecar/tests/fixtures/docs_models/`；矩阵与用户指南差分更新；sidecar `model_guides` 与检索六节对齐加深；Logit/Probit 导出 AME（`marginal_effects`）。
+- 文档语气：能力矩阵 / README / 用户指南 / 模型手册改为正常项目说明口吻，去掉「答辩」等表述。
 
 ## 0.10.2 — 教学主干 RAG 闭环 + 研究补强
 

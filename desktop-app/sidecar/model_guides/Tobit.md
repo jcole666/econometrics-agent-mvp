@@ -13,7 +13,7 @@
 
 ## 报告写法
 - 允许：归并点、归并比例、潜变量系数说明。
-- 禁止：把 Tobit 系数当归并样本 OLS。
+- 建议避免：把 Tobit 系数当归并样本 OLS。
 
 ## 详细解释
 - Y=max(Y*,c)；`run_tobit_mle`，数值 Hessian SE。

@@ -17,7 +17,7 @@
 |---|---|---|
 | P2 | `App.tsx` / `AnalysisSteps` 继续瘦身 | 编排仍偏厚；可再抽 hooks 或 step 专用容器 |
 | P2 | 打包产物签名 / CI 打 Windows portable | 本轮仅脚本侧一键；未加签名与 Windows runner |
-| P3 | 更深计量能力 | 完整 McCrary、系统 GMM、交错 DID DR 增强等（见矩阵诚实边界） |
+| P3 | 更深计量能力 | 完整 McCrary、系统 GMM、交错 DID DR 增强等（见矩阵第三节） |
 
 ## 刻意不做
 

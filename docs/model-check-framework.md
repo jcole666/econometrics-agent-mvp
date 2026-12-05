@@ -1,23 +1,17 @@
 ﻿# 小计（计量建模工作台）模型选择与前提条件检验动态指导框架
 
-> **状态说明（对齐产品 v0.10.3）**：本文是**设计/检验框架参考**，不是运行时能力宣称。  
-> 模型深讲与检验清单正文见 [`model-guide.md`](model-guide.md)；**能不能宣称**以 [`capability-matrix.md`](capability-matrix.md) 为准（**22 个模型均可估计**）。  
-> 模型组 v3.0 交接稿中的「六模型白名单 / 多候选 / blocked 诊断 schema」等属于目标协议：可择段吸收，**不得**覆盖矩阵已交付事实。  
-> 文中若出现「仅 OLS/Logit/面板 FE 可跑、其余只出代码模板」等旧表述，一律以能力矩阵覆盖。
+> 本文是模型选择与前提检验的**设计参考**。功能范围以 [`capability-matrix.md`](capability-matrix.md) 为准（v0.10.3，22 个模型）。模型正文见 [`model-guide.md`](model-guide.md)。
 
-**文档版本**：v2.1+（框架参考；深讲见 model-guide v3.1）  
-**编制日期**：2026年7月4日（2026-12-05 与 model-guide / 矩阵对齐）  
-**编制者**：计量摆渡人  
+**文档版本**：v2.2（框架参考）  
+**更新日期**：2026-12-05  
 **项目仓库**：https://github.com/jcole666/econometrics-agent-mvp  
-**适用范围**：模型推荐与前提检验的教学/Agent 参考；实际端点与估计范围以 sidecar 与能力矩阵为准  
-**设计原则**：理论驱动 + 规则优先 + LLM 增强 + 人机协作；内容以 model-guide 为唯一深讲出处
+**用途**：推荐路由与检验清单参考；实际端点与估计范围以 sidecar 与能力矩阵为准
 
 ---
 
-## ▶ 快速执行协议（Agent专用 · Quick Execution Protocol）
+## ▶ 快速执行协议
 
-当Agent进入"模型选择与前提验证"阶段时，按以下协议顺序执行。本协议是全文的压缩入口，详细规则见后续各章节。
-
+进入「模型选择与前提验证」时，按下列顺序执行。细节见后文章节。
 ### 协议步骤
 
 ```
@@ -140,7 +134,7 @@ Agent在检验失败时，根据严重级别决定处理方式：
 | 模型 | 推荐 | 执行 | 状态（v0.10.2） |
 |------|------|------|----------------|
 | OLS / Logit / Probit / 面板 FE 等 | /recommend-model | /run-model | ✅ 可估计 |
-| DID / 事件研究 / 交错 DID / 合成控制 | 同上 | /run-model | ✅ 可估计（诚实边界见矩阵） |
+| DID / 事件研究 / 交错 DID / 合成控制 | 同上 | /run-model | ✅ 可估计（实现说明见矩阵） |
 | RDD / 模糊 RDD | 同上 | /run-model + /rdd/scan | ✅ 可估计 |
 | IV-2SLS / GMM / PSM / Heckman | 同上 | /run-model | ✅ 可估计 |
 | SpatialLag / SpatialError / DoubleML | 同上 | /run-model | ✅ 可估计 |

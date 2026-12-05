@@ -15,7 +15,7 @@
 
 ## 报告写法
 - 允许：组内关联、聚类层级、样本。
-- 禁止：无设计时写因果已识别；把 FE 当 DID。
+- 建议避免：无设计时写因果已识别；把 FE 当 DID。
 
 ## 详细解释
 - linearmodels PanelOLS，个体+时间效应，cluster entity。

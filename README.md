@@ -1,47 +1,40 @@
 # 小计：计量建模工作台
 
-本地运行的计量建模桌面工具。日常使用不需要打开网页，也不需要进命令行。
+本地桌面工具，用来做计量建模与结果整理。双击即可用。
 
-**当前产品版本：v0.10.3**  
-能力事实来源：[`docs/capability-matrix.md`](docs/capability-matrix.md)（规划备忘见 [`desktop-app/docs/roadmap.md`](desktop-app/docs/roadmap.md)，后者不是宣称清单）。
+**当前版本：v0.10.3**  
+功能一览：[`docs/capability-matrix.md`](docs/capability-matrix.md)  
+规划备忘：[`desktop-app/docs/roadmap.md`](desktop-app/docs/roadmap.md)
 
-## 下载发布版
+## 下载
 
-Windows 用户直接下载最新版：
+Windows：[Releases 最新版](https://github.com/jcole666/econometrics-agent-mvp/releases/latest)
 
-[前往 Releases 下载最新版](https://github.com/jcole666/econometrics-agent-mvp/releases/latest)
+文件名类似 `Econometrics-Agent-Workbench-<版本号>-portable.exe`，免安装。第一次启动会拉起本地分析服务，大约十几秒。
 
-产物文件名形如 `Econometrics-Agent-Workbench-<版本号>-portable.exe`，免安装，放在任意目录即可。
+尚未做代码签名。若系统提示未知发布者，可在「更多信息」里选择继续运行。
 
-下载后双击即可使用。第一次启动会自动拉起本地分析服务，可能需要等待十几秒。
-
-当前版本还没有做代码签名。如果 Windows 弹出安全提示，可以点「更多信息」→「仍要运行」。
-
-旧版本仍保留在 [GitHub Releases](https://github.com/jcole666/econometrics-agent-mvp/releases)。每个 Release 附同名 `.sha256`；下载后可用：
+历史版本也在 [Releases](https://github.com/jcole666/econometrics-agent-mvp/releases)。每个包附同名 `.sha256`：
 
 ```powershell
 Get-FileHash .\<exe> -Algorithm SHA256
 ```
 
-## 当前能力一览（v0.10.3）
+## v0.10.3 里有什么
 
-- **22 个模型可估计**（OLS / Logit / 面板 FE / DID / RDD / IV / 空间 / DoubleML 等），数值只来自本地 Python
-- **变量字典**（单位/口径/来源与「待核」）、AI 自填 + 人矫正
-- **跑前冻结点 + 批并行**、**Git 风格真实版本 DAG**（parent / checkpoint 边，非时间假树）
-- **本地指南 + 案例 RAG**（注入聊天/解读/推荐；界面有设计对照，不展示假文献卡）
-- **IV / DID / RDD 识别 skill**；RDD 断点扫描；进阶诊断（VIF / 残差 / 类别平衡）
-- **报告**：生成 Markdown，导出 MD / PDF / Word
-- **工程**：前端模块拆分；CI 含 vitest；无 API Key 时聊天可走本地指令/skill；`.\package-windows.ps1` 支持干净 clone 建环境
+- 22 个可估计模型（OLS、Logit、面板 FE、DID、RDD、IV、空间、DoubleML 等），系数在本地 Python 里算
+- 变量字典（单位 / 口径 / 来源；未确认显示「待核」），支持建议填写后再人工改
+- 跑前冻结点、批跑对比、版本图（parent / checkpoint）
+- 本地模型说明与案例对照；IV / DID / RDD 识别助手；RDD 断点扫描
+- 进阶诊断（VIF / 残差 / 类别平衡）
+- 报告可导出 Markdown / PDF / Word
+- 无 API Key 时仍可用本地指令与识别助手；`.\package-windows.ps1` 支持干净环境打包
 
-诚实边界（交错 DID、GMM、RDD 密度检验等）见能力矩阵第三节。
+实现细节见能力矩阵第三节。
 
 ## 从源码运行
 
-仓库里**不含** `小计.exe`（打包产物已 ignore），clone 后二选一。
-
-**方式一：下载发布版**（推荐）—— 见上一节。
-
-**方式二：源码运行**（Python 3.10+、Node.js 20.19+）：
+打包产物已 ignore，clone 后可用发布版，或按下面起开发环境（Python 3.10+、Node.js 20.19+）：
 
 ```powershell
 python -m venv .venv
@@ -51,7 +44,7 @@ cd desktop-app\app
 npm install
 ```
 
-两个终端都停在 `desktop-app\app`：
+两个终端都在 `desktop-app\app`：
 
 ```powershell
 npm run dev:renderer   # Vite：127.0.0.1:5173
@@ -67,13 +60,13 @@ cd desktop-app
 
 ## 自行打包
 
-干净机需已安装 **Python 3.10+** 与 **Node.js 20.19+**，然后在仓库根目录：
+仓库根目录：
 
 ```powershell
 .\package-windows.ps1
 ```
 
-脚本会：若无 `.venv` 则自动创建并安装 sidecar 依赖；缺 sidecar 时构建（已有则复用）；缺 `node_modules` 时优先 `npm ci`；再用 electron-builder 打出免安装 exe，并同步根目录 `小计.exe`。
+脚本会在缺少环境时创建 `.venv`、按需构建 sidecar、安装前端依赖，再打出免安装 exe，并同步根目录 `小计.exe`。
 
 强制重建 sidecar：
 
@@ -81,19 +74,19 @@ cd desktop-app
 .\package-windows.ps1 -RebuildSidecar -ForceRebuild
 ```
 
-产物：
+产物路径：
 
 ```text
 desktop-app\app\release\Econometrics-Agent-Workbench-<版本号>-portable.exe
 ```
 
-打包会读取本机 `.env`，但 **不会把 Key 打进 exe**。
+打包可读本机 `.env` 做联调检查；Key 只留在本机配置里。
 
 ## 快速体验
 
-打开后点左侧「示例」：加载城市面板样例（14 城 × 2018–2026，126 行），自动走研究问题 → 变量 → 推荐 → 运行 → 报告草稿。
+打开后点左侧「示例」：加载城市面板样例（14 城 × 2018–2026），走完研究问题 → 变量 → 推荐 → 运行 → 报告草稿。
 
-工作台以中栏 **4 步**为主（读数据 → 确认变量 → 模型路径 → 解读与报告）；左侧有数据与版本历史（含版本图 minimap）；右下角「小计」浮动问答可改字段、跳步、触发操作。
+中栏四步：读数据 → 确认变量 → 模型路径 → 解读与报告。左侧有数据与版本历史，右下角有浮动问答。
 
 ## 项目结构
 
@@ -104,14 +97,14 @@ desktop-app/
   sidecar/               FastAPI 本地分析服务
   examples/              示例数据
   scripts/               构建脚本
-  docs/roadmap.md        规划备忘（非事实源）
+  docs/roadmap.md        规划备忘
 docs/
-  capability-matrix.md   能力事实来源 ★
-  model-guide.md         模型深讲（九模型组稿 + 其余产品模型）
+  capability-matrix.md   功能一览
+  model-guide.md         模型说明
   user-guide.md          使用说明
   architecture.md        架构
   model-check-framework.md
-  expert-round-2026-12/  专家/模型组交件（含对拍预案等，非宣称源）
+  expert-round-2026-12/  专家轮交件与对拍材料
 ```
 
 ## 开发与检查
@@ -128,23 +121,23 @@ npm run typecheck
 npm run test
 ```
 
-推送时 GitHub Actions 会跑后端 pytest 与前端 typecheck（见 `.github/workflows/ci.yml`）。
+推送时 GitHub Actions 会跑后端 pytest 与前端 typecheck（`.github/workflows/ci.yml`）。
 
 ## 配置
 
-不要把 API Key 写进代码或提交仓库。`.env` 查找顺序（第一个存在的生效）：
+API Key 只放本机。查找顺序（先命中先生效）：
 
-1. `XIAOJI_CONFIG_DIR` 指向目录  
+1. `XIAOJI_CONFIG_DIR` 指向的目录  
 2. `%APPDATA%\EconometricsAgent\.env`  
-3. 仓库根目录 `.env`（仅源码运行）
+3. 仓库根目录 `.env`（源码运行）
 
-键位见 `.env.example`。`MAAS_BASE_URL` 须 HTTPS（本机回环可用 HTTP）。启动后访问 `http://127.0.0.1:8768/health` 可看 `maas.configured`。
+键名见 `.env.example`。`MAAS_BASE_URL` 使用 HTTPS（本机回环可用 HTTP）。启动后访问 `http://127.0.0.1:8768/health` 可看 `maas.configured`。
 
-## 本机安全边界
+## 本机安全
 
-- 分析服务只监听 `127.0.0.1`
-- 桌面启动时生成随机令牌；请求带 `X-Xiaoji-Token`（`/health` 公开）
-- 模型 `base_url` 受 HTTPS / 白名单约束
+- 分析服务监听 `127.0.0.1`
+- 桌面启动时生成随机令牌；业务请求带 `X-Xiaoji-Token`（`/health` 公开）
+- 模型 `base_url` 有 HTTPS / 白名单约束
 
 ## 许可
 
