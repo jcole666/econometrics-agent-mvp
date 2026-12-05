@@ -301,3 +301,93 @@ export function Input({
     </label>
   );
 }
+
+/** 从数据列里单选；空选项表示「不填」。 */
+export function ColumnSelect({
+  label,
+  value,
+  options,
+  onChange,
+  aiSuggested,
+  allowEmpty = true,
+  emptyLabel = "（不选）"
+}: {
+  label: string;
+  value: string;
+  options: string[];
+  onChange: (value: string) => void;
+  aiSuggested?: boolean;
+  allowEmpty?: boolean;
+  emptyLabel?: string;
+}) {
+  const merged = value && !options.includes(value) ? [value, ...options] : options;
+  return (
+    <label className="field">
+      <span>
+        {label}
+        {aiSuggested ? <span className="ai-suggest-badge">AI 建议</span> : null}
+      </span>
+      <select value={value} onChange={(event) => onChange(event.target.value)}>
+        {allowEmpty ? <option value="">{emptyLabel}</option> : null}
+        {merged.map((name) => (
+          <option key={name} value={name}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** 多选列：点标签切换；结果仍是逗号分隔字符串，兼容现有请求构造。 */
+export function ColumnMultiSelect({
+  label,
+  value,
+  options,
+  onChange,
+  aiSuggested,
+  hint
+}: {
+  label: string;
+  value: string;
+  options: string[];
+  onChange: (value: string) => void;
+  aiSuggested?: boolean;
+  hint?: string;
+}) {
+  const selected = value
+    .split(/[,，]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  function toggle(name: string) {
+    const next = selected.includes(name) ? selected.filter((item) => item !== name) : [...selected, name];
+    onChange(next.join(", "));
+  }
+
+  return (
+    <div className="field column-multi">
+      <span>
+        {label}
+        {aiSuggested ? <span className="ai-suggest-badge">AI 建议</span> : null}
+      </span>
+      <div className="column-multi-chips" role="group" aria-label={label}>
+        {options.map((name) => {
+          const active = selected.includes(name);
+          return (
+            <button
+              key={name}
+              type="button"
+              className={active ? "chip is-active" : "chip"}
+              aria-pressed={active}
+              onClick={() => toggle(name)}
+            >
+              {name}
+            </button>
+          );
+        })}
+      </div>
+      {hint ? <span className="note field-hint">{hint}</span> : null}
+    </div>
+  );
+}

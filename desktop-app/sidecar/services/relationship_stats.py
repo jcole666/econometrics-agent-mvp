@@ -333,31 +333,77 @@ def boxplot_stats(df: pd.DataFrame, columns: list[str]) -> BoxplotResponse:
     )
 
 
-def category_bar_stats(df: pd.DataFrame, column: str, top_n: int = 10) -> CategoryBarResponse:
+def category_bar_stats(
+    df: pd.DataFrame, column: str, top_n: int = 10, value_column: str | None = None
+) -> CategoryBarResponse:
     _require_columns(df, [column])
-    series = df[column].dropna().astype(str)
-    n = int(len(series))
+    value_col = (value_column or "").strip() or None
+    if value_col:
+        _require_columns(df, [value_col])
+
+    work = df[[column] + ([value_col] if value_col else [])].copy()
+    work["_cat"] = work[column].astype(str)
+    if value_col:
+        work["_val"] = pd.to_numeric(work[value_col], errors="coerce")
+        work = work.dropna(subset=["_cat", "_val"])
+    else:
+        work = work.dropna(subset=["_cat"])
+
+    n = int(len(work))
     if n == 0:
         return CategoryBarResponse(
             column=column,
             n=0,
             unique=0,
+            value_column=value_col,
+            metric_label=value_col,
             warnings=[f"{column} 没有可用取值。"],
             caption=ChartCaption(
-                how_to_read="柱状图展示分类变量各类别的频数。",
+                how_to_read="柱状图展示分类变量各类别的频数或数值均值。",
                 finding="当前列没有可用观测。",
                 caveat="请先确认该列有内容。",
             ),
         )
 
-    counts = series.value_counts()
+    counts = work["_cat"].value_counts()
     unique = int(counts.shape[0])
     limit = max(3, min(20, int(top_n) if top_n else 10))
     warnings: list[str] = []
     if unique > limit:
-        warnings.append(f"共有 {unique} 类，图上只展示频次最高的 {limit} 类。")
-        counts = counts.head(limit)
+        warnings.append(f"共有 {unique} 类，图上只展示前 {limit} 类。")
 
+    if value_col:
+        means = work.groupby("_cat", sort=False)["_val"].mean()
+        # Prefer high-mean categories so charts show visible variation.
+        ordered = means.sort_values(ascending=False).head(limit)
+        items = []
+        for label, metric in ordered.items():
+            count = int(counts.get(label, 0))
+            items.append(
+                CategoryBarItem(
+                    label=str(label)[:40],
+                    count=count,
+                    share=round(float(count) / n, 4) if n else 0.0,
+                    metric=round(float(metric), 4),
+                )
+            )
+        top = items[0]
+        return CategoryBarResponse(
+            column=column,
+            items=items,
+            n=n,
+            unique=unique,
+            value_column=value_col,
+            metric_label=f"均值({value_col})",
+            warnings=warnings,
+            caption=ChartCaption(
+                how_to_read=f"按 {column} 分组，柱长表示 {value_col} 的组内均值；右侧数字是均值。",
+                finding=f"「{top.label}」的 {value_col} 均值最高（{top.metric:g}）；共 {unique} 类。",
+                caveat="均值图适合看组间水平差异；若各组样本量差异很大，请同时看频数。",
+            ),
+        )
+
+    counts = counts.head(limit)
     items = [
         CategoryBarItem(label=str(label)[:40], count=int(count), share=round(float(count) / n, 4))
         for label, count in counts.items()
@@ -372,6 +418,6 @@ def category_bar_stats(df: pd.DataFrame, column: str, top_n: int = 10) -> Catego
         caption=ChartCaption(
             how_to_read=f"横轴是 {column} 的类别，纵轴是频数；括号内是占比。",
             finding=f"最常见类别是「{top.label}」，共 {top.count} 个（{top.share:.1%}）；共 {unique} 类。",
-            caveat="类别过多或长尾分布时，建模前常需要合并稀疏类。",
+            caveat="面板均衡时各类频数可能相同，此时请改选「按数值均值」或换分类列（如区域）。",
         ),
     )

@@ -52,6 +52,7 @@ import {
   inferVariables,
   listCheckpoints,
   listModelRuns,
+  clearProjectHistory,
   loadSampleFile,
   loadSampleProfile,
   matchCases,
@@ -309,8 +310,8 @@ export default function App() {
   const chatHistoryRef = useRef<HTMLDivElement | null>(null);
   const questionInputRef = useRef<HTMLTextAreaElement | null>(null);
   const columnsInputRef = useRef<HTMLInputElement | null>(null);
-  const dependentInputRef = useRef<HTMLInputElement | null>(null);
-  const independentInputRef = useRef<HTMLInputElement | null>(null);
+  const dependentInputRef = useRef<HTMLSelectElement | null>(null);
+  const independentInputRef = useRef<HTMLElement | null>(null);
   const chatInputRef = useRef<HTMLInputElement | null>(null);
 
   const columns = useMemo(() => splitList(columnsInput), [columnsInput]);
@@ -1324,8 +1325,7 @@ export default function App() {
     if (target === "variables") {
       setActiveStep(2);
       window.setTimeout(() => {
-        const targetInput = dependentVariable.trim() ? independentInputRef.current : dependentInputRef.current;
-        targetInput?.focus();
+        dependentInputRef.current?.focus();
       }, 0);
       setStatus("请确认变量设定。");
       return;
@@ -1466,6 +1466,18 @@ export default function App() {
       applySampleState(sampleFile, sampleProfile);
 
       const sampleIdentity = await datasetIdentity(sampleFile);
+      // 示例固定 dataset_id，重复点「示例」会堆出很多旧版本；先清历史再演示。
+      try {
+        await clearProjectHistory(sampleIdentity.dataset_id);
+      } catch {
+        /* 无历史或清理失败不挡演示 */
+      }
+      setRuns([]);
+      setCheckpointRecords([]);
+      setActiveCheckpointId(null);
+      setViewingVersionId(null);
+      setCompareIds(null);
+      setComparison(null);
       await prepareSampleDictionary(sampleProfile, sampleIdentity);
 
       const request = buildSampleRequest(sampleProfile);
@@ -2281,22 +2293,22 @@ export default function App() {
                 <span>返回工作台</span>
               </button>
               <h2>分析报告</h2>
-              <div className="report-actions">
+              <div className="report-actions report-actions-row">
                 <button type="button" onClick={makeReport} disabled={isWorking}>
                   <RefreshCw size={16} />
-                  <span>生成/刷新报告</span>
+                  <span>生成/刷新</span>
                 </button>
                 <button className="secondary" type="button" onClick={exportReportMd} disabled={!report.trim()}>
                   <Download size={16} />
-                  <span>导出 MD</span>
+                  <span>MD</span>
                 </button>
                 <button className="secondary" type="button" onClick={exportReportPdf} disabled={!report.trim()}>
                   <Download size={16} />
-                  <span>导出 PDF</span>
+                  <span>PDF</span>
                 </button>
                 <button className="secondary" type="button" onClick={() => void exportReportWord()} disabled={!report.trim() && !runResult}>
                   <Download size={16} />
-                  <span>导出 Word</span>
+                  <span>Word</span>
                 </button>
               </div>
             </div>

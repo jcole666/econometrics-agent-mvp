@@ -559,6 +559,7 @@ export interface CategoryBarItem {
   label: string;
   count: number;
   share: number;
+  metric?: number | null;
 }
 
 export interface CategoryBarResponse {
@@ -566,6 +567,8 @@ export interface CategoryBarResponse {
   items: CategoryBarItem[];
   n: number;
   unique: number;
+  value_column?: string | null;
+  metric_label?: string | null;
   warnings: string[];
   caption: ChartCaption;
 }

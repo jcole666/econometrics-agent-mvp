@@ -38,7 +38,7 @@ import { ModelRunCompare } from "./ModelRunCompare";
 import { RelationshipCharts } from "./RelationshipCharts";
 import { RunResultPanel } from "./RunResultPanel";
 import { VariableDictionaryPanel } from "./VariableDictionaryPanel";
-import { Input, Panel } from "./WorkbenchChrome";
+import { ColumnMultiSelect, ColumnSelect, Input, Panel } from "./WorkbenchChrome";
 
 export type AnalysisStepsProps = {
   activeStep: number;
@@ -68,10 +68,10 @@ export type AnalysisStepsProps = {
   infer: () => void;
   recommend: () => void;
   isWorking: boolean;
-  dependentInputRef: Ref<HTMLInputElement>;
+  dependentInputRef: Ref<HTMLSelectElement>;
   dependentVariablePlaceholder: string;
   setDependentVariable: (value: string) => void;
-  independentInputRef: Ref<HTMLInputElement>;
+  independentInputRef: Ref<HTMLElement>;
   independentVariables: string;
   independentVariablesPlaceholder: string;
   setIndependentVariables: (value: string) => void;
@@ -682,79 +682,107 @@ export function Step2VariablesPanel(props: Step2VariablesPanelProps) {
     profile
   } = props;
 
+  const columnNames = (profile?.columns ?? []).map((column) => column.name);
+
   return (
     <div className="dynamic-stack">
       <Panel title="变量配置" icon={<Wand2 size={17} />}>
         <div className="inline-variable-form">
-          <div className="two-buttons">
-            <button type="button" onClick={infer} disabled={isWorking}>
+          <div className="action-row action-row-3" role="group" aria-label="变量辅助操作">
+            <button type="button" onClick={infer} disabled={isWorking} title="根据研究问题推断 Y / X 与面板角色列">
               <Sparkles size={16} />
-              <span>识别变量</span>
+              <span>识别 Y/X</span>
             </button>
-            <button type="button" onClick={() => void runAutofill()} disabled={isWorking}>
+            <button
+              type="button"
+              onClick={() => void runAutofill()}
+              disabled={isWorking}
+              title="对照案例库补全角色字段（处理/工具/断点等）"
+            >
               <Sparkles size={16} />
-              <span>案例自动填表</span>
+              <span>对照案例补全</span>
             </button>
-            <button type="button" onClick={recommend} disabled={isWorking}>
+            <button type="button" onClick={recommend} disabled={isWorking} title="根据已填变量推荐模型（也可在第 3 步做）">
               <Cpu size={16} />
               <span>推荐模型</span>
             </button>
           </div>
+          <p className="note field-hint">
+            三个按钮分工：识别 Y/X → 对照案例补全角色 → 推荐模型。都从下方下拉里选列，不必手打。
+          </p>
           {autofillHints.length ? (
             <ul className="note">
               {autofillHints.map((hint) => (
                 <li key={hint}>{hint}</li>
               ))}
             </ul>
-          ) : null}
-          <label>被解释变量 Y</label>
-          <input
-            ref={dependentInputRef}
-            className="dependent-input"
-            value={dependentVariable}
-            placeholder={dependentVariablePlaceholder}
-            onChange={(event) => {
-              setDependentVariable(event.target.value);
-              setAiSuggested((current) => ({ ...current, dependent: false }));
-            }}
-          />
-          <label>解释变量 X</label>
-          <input
-            ref={independentInputRef}
-            className="independent-input"
+          ) : (
+            <p className="note">先点「识别 Y/X」或手动从下拉选择；填好后再点「推荐模型」。</p>
+          )}
+          <label className="field">
+            <span>
+              被解释变量 Y
+              {aiSuggested.dependent ? <span className="ai-suggest-badge">AI 建议</span> : null}
+            </span>
+            <select
+              ref={dependentInputRef}
+              className="dependent-input"
+              value={dependentVariable}
+              onChange={(event) => {
+                setDependentVariable(event.target.value);
+                setAiSuggested((current) => ({ ...current, dependent: false }));
+              }}
+            >
+              <option value="">{dependentVariablePlaceholder || "请选择 Y"}</option>
+              {(dependentVariable && !columnNames.includes(dependentVariable)
+                ? [dependentVariable, ...columnNames]
+                : columnNames
+              ).map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <ColumnMultiSelect
+            label="解释变量 X（可多选；第一项为核心解释变量）"
             value={independentVariables}
-            placeholder={independentVariablesPlaceholder}
-            onChange={(event) => {
-              setIndependentVariables(event.target.value);
+            options={columnNames}
+            aiSuggested={aiSuggested.independent}
+            onChange={(value) => {
+              setIndependentVariables(value);
               setAiSuggested((current) => ({ ...current, independent: false }));
             }}
+            hint={independentVariablesPlaceholder || "点选字段即可，不必手打逗号。"}
           />
-          <span className="note field-hint">多个 X 用英文逗号分隔；第一项当作核心解释变量，其余按控制变量解读。</span>
           <div className="mini-grid">
-            <Input
+            <ColumnSelect
               label="个体列"
               value={entityColumn}
+              options={columnNames}
               aiSuggested={aiSuggested.entity}
               onChange={(value) => {
                 setEntityColumn(value);
                 setAiSuggested((current) => ({ ...current, entity: false }));
               }}
             />
-            <Input
+            <ColumnSelect
               label="时间列"
               value={timeColumn}
+              options={columnNames}
               aiSuggested={aiSuggested.time}
               onChange={(value) => {
                 setTimeColumn(value);
                 setAiSuggested((current) => ({ ...current, time: false }));
               }}
             />
-            <Input label="处理列" value={treatmentColumn} onChange={setTreatmentColumn} />
-            <Input label="断点变量" value={runningVariable} onChange={setRunningVariable} />
-            <Input label="工具变量" value={instrumentVariable} onChange={setInstrumentVariable} />
-            <Input
+            <ColumnSelect label="处理列" value={treatmentColumn} options={columnNames} onChange={setTreatmentColumn} />
+            <ColumnSelect label="断点变量" value={runningVariable} options={columnNames} onChange={setRunningVariable} />
+            <ColumnSelect label="工具变量" value={instrumentVariable} options={columnNames} onChange={setInstrumentVariable} />
+            <ColumnSelect
               label="选择列 selection"
               value={selectionColumn}
+              options={columnNames}
               aiSuggested={aiSuggested.selection}
               onChange={(value) => {
                 setSelectionColumn(value);
@@ -1083,7 +1111,10 @@ export function Step3ModelPathPanel(props: Step3ModelPathPanelProps) {
         </Panel>
       ) : null}
 
-      <Panel title="批并行 / 冻结点重跑" icon={<TableProperties size={17} />}>
+      <Panel title="批并行（可选）" icon={<TableProperties size={17} />}>
+        <p className="note">
+          一次试多种设定时再用。日常单次建模可忽略本块，直接点上方「运行模型」。
+        </p>
         <div className="mini-grid">
           <label>
             意图
@@ -1091,31 +1122,37 @@ export function Step3ModelPathPanel(props: Step3ModelPathPanelProps) {
               value={batchIntent}
               onChange={(event) => setBatchIntent(event.target.value as "exploratory" | "confirmatory")}
             >
-              <option value="exploratory">探索性 exploratory</option>
-              <option value="confirmatory">验证性 confirmatory</option>
+              <option value="exploratory">探索性：多设定对比</option>
+              <option value="confirmatory">验证性：按冻结点复跑</option>
             </select>
           </label>
         </div>
-        <div className="two-buttons">
-          <button type="button" className="secondary" onClick={syncBatchSpecsTemplate}>
-            生成模板
+        <div className="action-row action-row-wrap">
+          <button type="button" className="secondary" onClick={syncBatchSpecsTemplate} title="按当前变量生成可编辑批设定">
+            1. 生成设定
           </button>
-          <button type="button" onClick={() => void runBatchExplore()} disabled={isWorking}>
-            提交批运行
+          <button type="button" onClick={() => void runBatchExplore()} disabled={isWorking} title="按下方设定并行跑多组模型">
+            2. 提交批跑
           </button>
-          <button type="button" className="secondary" onClick={() => void compareActiveBatch()}>
-            对比批次
+          <button type="button" className="secondary" onClick={() => void compareActiveBatch()} title="对比最近批次结果">
+            对比
           </button>
-          <button type="button" className="secondary" onClick={() => void exportActiveBatch()}>
-            导出批次
+          <button type="button" className="secondary" onClick={() => void exportActiveBatch()} title="导出批次摘要">
+            导出
           </button>
-          <button type="button" className="secondary" onClick={() => void rerunActiveCheckpoint()} disabled={isWorking}>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => void rerunActiveCheckpoint()}
+            disabled={isWorking}
+            title="按当前冻结点设定重新跑"
+          >
             冻结点重跑
           </button>
         </div>
         <label className="full-width">
-          批设定 JSON（可编辑）
-          <textarea value={batchSpecsText} onChange={(event) => setBatchSpecsText(event.target.value)} />
+          批设定（高级，可改）
+          <textarea value={batchSpecsText} onChange={(event) => setBatchSpecsText(event.target.value)} rows={4} />
         </label>
         {batchNotice ? <p className="note">{batchNotice}</p> : null}
         {batchRows.length ? (
@@ -1241,7 +1278,7 @@ export function Step4ReportPanel(props: Step4ReportPanelProps) {
     <div className="dynamic-stack">
       <Panel title="报告入口" icon={<FileText size={17} />}>
         <div className="inline-report-panel">
-          <div className="report-actions">
+          <div className="report-actions report-actions-row">
             <button type="button" onClick={makeReport} disabled={isWorking}>
               <FileText size={16} />
               <span>生成报告</span>
@@ -1253,19 +1290,19 @@ export function Step4ReportPanel(props: Step4ReportPanelProps) {
               className="secondary"
             >
               <ArrowRight size={16} />
-              <span>查看报告</span>
+              <span>查看</span>
             </button>
             <button className="secondary" type="button" onClick={exportReportMd} disabled={!report.trim()}>
               <Download size={16} />
-              <span>导出 MD</span>
+              <span>MD</span>
             </button>
             <button className="secondary" type="button" onClick={exportReportPdf} disabled={!report.trim()}>
               <Download size={16} />
-              <span>导出 PDF</span>
+              <span>PDF</span>
             </button>
             <button className="secondary" type="button" onClick={() => void exportReportWord()} disabled={!report.trim() && !runResult}>
               <Download size={16} />
-              <span>导出 Word</span>
+              <span>Word</span>
             </button>
           </div>
           {report.trim() ? (

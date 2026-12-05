@@ -592,13 +592,14 @@ async def relationship_category_bar(
     file: UploadFile = File(...),
     column: str = Form(...),
     top_n: int = Form(10),
+    value_column: str | None = Form(None),
 ) -> CategoryBarResponse:
     try:
         df = await read_upload_dataframe(file)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     try:
-        return category_bar_stats(df, column, top_n=top_n)
+        return category_bar_stats(df, column, top_n=top_n, value_column=value_column)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -614,6 +615,18 @@ def create_model_run_endpoint(request: ModelRunCreateRequest) -> ModelRunRecord:
         return create_run(request)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.delete("/projects/{dataset_id}/history")
+def clear_project_history_endpoint(dataset_id: str) -> dict:
+    """清空该数据集的运行/检查点/批次历史（示例重载前调用，避免版本图堆满旧节点）。"""
+    from sidecar.services import project_store
+
+    try:
+        removed = project_store.clear_run_history(dataset_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"dataset_id": dataset_id, "removed": removed}
 
 
 @app.get("/model-runs", response_model=ModelRunListResponse)

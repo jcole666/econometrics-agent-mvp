@@ -47,6 +47,13 @@ export function RelationshipCharts({ file, profile, dictionary, outcome }: Props
         .map((column) => column.name),
     [profile]
   );
+  const preferredCategoryColumn = useMemo(() => {
+    const prefer = ["区域", "智慧城市试点", "省份", "城市"];
+    for (const name of prefer) {
+      if (categoryColumns.includes(name)) return name;
+    }
+    return categoryColumns[0] ?? "";
+  }, [categoryColumns]);
   const hints = profile.diagnostics?.relationship_hints ?? [];
 
   const defaultPair = useMemo(() => {
@@ -112,9 +119,16 @@ export function RelationshipCharts({ file, profile, dictionary, outcome }: Props
       return kept.length >= 1 ? kept : defaultHeatColumns.slice(0, 3);
     });
     setCategoryColumn((current) =>
-      categoryColumns.includes(current) ? current : categoryColumns[0] ?? ""
+      categoryColumns.includes(current) ? current : preferredCategoryColumn
     );
-  }, [numericColumns.join("|"), categoryColumns.join("|"), defaultPair.x, defaultPair.y, defaultHeatColumns.join(",")]);
+  }, [
+    numericColumns.join("|"),
+    categoryColumns.join("|"),
+    preferredCategoryColumn,
+    defaultPair.x,
+    defaultPair.y,
+    defaultHeatColumns.join(",")
+  ]);
 
   useEffect(() => {
     if (view !== "scatter" || !file || !xColumn || !yColumn || xColumn === yColumn) return;
@@ -201,7 +215,13 @@ export function RelationshipCharts({ file, profile, dictionary, outcome }: Props
     let cancelled = false;
     setLoading(true);
     setError(null);
-    fetchCategoryBar(file, categoryColumn)
+    // Prefer mean of outcome (or first numeric) so balanced panels don't show identical counts.
+    const metricColumn =
+      (outcome && numericColumns.includes(outcome) ? outcome : "") ||
+      defaultPair.y ||
+      numericColumns[0] ||
+      "";
+    fetchCategoryBar(file, categoryColumn, 10, metricColumn || null)
       .then((result) => {
         if (!cancelled) setCategoryBar(result);
       })
@@ -214,7 +234,7 @@ export function RelationshipCharts({ file, profile, dictionary, outcome }: Props
     return () => {
       cancelled = true;
     };
-  }, [view, file, categoryColumn]);
+  }, [view, file, categoryColumn, outcome, defaultPair.y, numericColumns.join("|")]);
 
   function toggleHeatColumn(column: string) {
     setHeatColumns((current) => {
@@ -477,6 +497,7 @@ export function RelationshipCharts({ file, profile, dictionary, outcome }: Props
               <div className="rel-metrics">
                 <span>n = {categoryBar.n}</span>
                 <span>类别数 = {categoryBar.unique}</span>
+                {categoryBar.metric_label ? <span>{categoryBar.metric_label}</span> : null}
               </div>
               <div className="rel-canvas rel-canvas-rich">
                 <CategoryBarChart
@@ -934,9 +955,11 @@ function CategoryBarChart({
 }) {
   const width = 680;
   const height = Math.max(280, 70 + data.items.length * 34);
-  const pad = { left: 120, right: 56, top: 20, bottom: 24 };
+  const pad = { left: 120, right: 72, top: 20, bottom: 24 };
   const innerWidth = width - pad.left - pad.right;
-  const maxCount = Math.max(1, ...data.items.map((item) => item.count));
+  const useMetric = data.items.some((item) => item.metric != null && Number.isFinite(item.metric));
+  const values = data.items.map((item) => (useMetric ? Number(item.metric ?? 0) : item.count));
+  const maxValue = Math.max(1e-9, ...values);
 
   return (
     <svg ref={svgRef} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${label} 分类柱状图`} className="rel-svg">
@@ -944,18 +967,23 @@ function CategoryBarChart({
       <rect x={0} y={0} width={width} height={height} fill="#f8fafc" rx={10} />
       {data.items.map((item, index) => {
         const y = pad.top + index * 34;
-        const barWidth = (item.count / maxCount) * innerWidth;
+        const raw = useMetric ? Number(item.metric ?? 0) : item.count;
+        const barWidth = (Math.max(0, raw) / maxValue) * innerWidth;
         const color = PALETTE[index % PALETTE.length];
+        const shown = useMetric ? (Number.isFinite(raw) ? raw.toFixed(1) : "—") : String(item.count);
+        const tip = useMetric
+          ? `${item.label}: 均值 ${shown}（n=${item.count}）`
+          : `${item.label}: ${item.count} (${(item.share * 100).toFixed(1)}%)`;
         return (
           <g key={`${item.label}-${index}`}>
             <text x={pad.left - 10} y={y + 16} textAnchor="end" fontSize={11} fill="#1d2a25" fontWeight={600}>
               {truncate(item.label, 10)}
             </text>
             <rect x={pad.left} y={y + 4} width={Math.max(4, barWidth)} height={20} rx={6} fill={color} fillOpacity={0.85}>
-              <title>{`${item.label}: ${item.count} (${(item.share * 100).toFixed(1)}%)`}</title>
+              <title>{tip}</title>
             </rect>
             <text x={pad.left + barWidth + 8} y={y + 18} fontSize={11} fill="#5f6b66">
-              {item.count}
+              {shown}
             </text>
           </g>
         );

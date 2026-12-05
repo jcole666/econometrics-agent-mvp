@@ -35,10 +35,22 @@ export function VersionTree({
   onRestoreCheckpoint,
   compact = false
 }: Props) {
+  // 默认只展示最近一段，避免示例反复跑后一打开就铺满 004–013。
+  const recentRuns = useMemo(() => {
+    if (runs.length <= 12) return runs;
+    return runs.slice(-12);
+  }, [runs]);
+  const recentCheckpoints = useMemo(() => {
+    if (!checkpoints.length) return checkpoints;
+    const linked = new Set(recentRuns.map((run) => run.checkpoint_id).filter(Boolean));
+    const kept = checkpoints.filter((item) => linked.has(item.checkpoint_id));
+    return kept.length ? kept : checkpoints.slice(-6);
+  }, [checkpoints, recentRuns]);
   const layout = useMemo(
-    () => layoutVersionGraph(runs, checkpoints, activeVersionId),
-    [runs, checkpoints, activeVersionId]
+    () => layoutVersionGraph(recentRuns, recentCheckpoints, activeVersionId),
+    [recentRuns, recentCheckpoints, activeVersionId]
   );
+  const truncated = runs.length > recentRuns.length;
   const [hoverId, setHoverId] = useState<string | null>(null);
   const hideTimer = useRef<number | null>(null);
 
@@ -65,7 +77,7 @@ export function VersionTree({
   }
 
   if (!runs.length && !checkpoints.length) {
-    return <div className="empty compact-empty">还没有版本图。跑一次模型后会出现检查点与运行节点。</div>;
+    return <div className="empty compact-empty">还没有版本图。跑一次模型或改设定后再跑，才会出现检查点与运行节点。</div>;
   }
 
   const hoverNode = layout.nodes.find((node) => node.id === hoverId) ?? null;
@@ -248,7 +260,9 @@ export function VersionTree({
             <p className="version-tree-hint">
               {compact
                 ? "迷你版本图：菱形=冻结点，圆点=运行"
-                : "真实 DAG：菱形=冻结点，圆点=运行；左主干跟 HEAD，右分叉/批并行"}
+                : truncated
+                  ? `仅显示最近 ${recentRuns.length} 次运行（共 ${runs.length}）；悬停节点可看完整 Y/X`
+                  : "真实 DAG：菱形=冻结点，圆点=运行；悬停可看详情，改设定再跑才会新增节点"}
             </p>
           )}
         </div>
@@ -273,12 +287,12 @@ function hoverCardSide(node: LayoutNode, width: number) {
 }
 
 function hoverCardStyle(node: LayoutNode, width: number, height: number) {
-  const cardW = 248;
-  const cardH = 180;
+  const cardW = 280;
+  const cardH = 220;
   const preferRight = hoverCardSide(node, width) === "is-right";
   const left = preferRight ? node.cx + 26 : Math.max(8, node.cx - cardW - 26);
   const top = clamp(node.cy - 24, 8, Math.max(8, height - cardH - 8));
-  return { left, top, width: cardW };
+  return { left, top, width: cardW, maxHeight: cardH };
 }
 
 function shortQuestion(run: ModelRunRecord, max = 28) {

@@ -588,6 +588,7 @@ class CategoryBarItem(BaseModel):
     label: str
     count: int
     share: float
+    metric: float | None = None
 
 
 class CategoryBarResponse(BaseModel):
@@ -595,5 +596,7 @@ class CategoryBarResponse(BaseModel):
     items: list[CategoryBarItem] = Field(default_factory=list)
     n: int = 0
     unique: int = 0
+    value_column: str | None = None
+    metric_label: str | None = None
     warnings: list[str] = Field(default_factory=list)
     caption: ChartCaption = Field(default_factory=ChartCaption)

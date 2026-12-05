@@ -453,12 +453,22 @@ export async function fetchBoxplot(file: File, columns: string[]): Promise<Boxpl
   return requestJson("/relationship/boxplot", { method: "POST", body: form });
 }
 
-export async function fetchCategoryBar(file: File, column: string, topN = 10): Promise<CategoryBarResponse> {
+export async function fetchCategoryBar(
+  file: File,
+  column: string,
+  topN = 10,
+  valueColumn?: string | null
+): Promise<CategoryBarResponse> {
   const form = new FormData();
   form.append("file", file);
   form.append("column", column);
   form.append("top_n", String(topN));
+  if (valueColumn?.trim()) form.append("value_column", valueColumn.trim());
   return requestJson("/relationship/category-bar", { method: "POST", body: form });
+}
+
+export async function clearProjectHistory(datasetId: string): Promise<{ dataset_id: string; removed: Record<string, number> }> {
+  return requestJson(`/projects/${encodeURIComponent(datasetId)}/history`, { method: "DELETE" });
 }
 
 export async function explainModel(payload: ExplainModelRequest): Promise<ModelExplanation> {

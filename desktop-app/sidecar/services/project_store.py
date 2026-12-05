@@ -273,3 +273,23 @@ def delete_dataset(dataset_id: str) -> None:
     folder = project_dir(dataset_id)
     if folder.exists():
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def clear_run_history(dataset_id: str) -> dict[str, int]:
+    """清空模型运行 / 检查点 / 批次历史，保留变量字典。示例重载时用。"""
+    import shutil
+
+    removed = {"runs": 0, "checkpoints": 0, "batches": 0}
+    root = project_dir(dataset_id)
+    mapping = {
+        "runs": root / "model_runs",
+        "checkpoints": root / "checkpoints",
+        "batches": root / "batches",
+    }
+    for key, folder in mapping.items():
+        if not folder.exists():
+            continue
+        count = sum(1 for path in folder.glob("*.json") if path.is_file())
+        shutil.rmtree(folder, ignore_errors=True)
+        removed[key] = count
+    return removed
