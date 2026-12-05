@@ -2494,7 +2494,6 @@ export default function App() {
                 confirmDictionary={confirmDictionary}
                 file={file}
                 dependentVariable={dependentVariable}
-                panelStyle={panelStyle}
                 infer={infer}
                 recommend={recommend}
                 isWorking={isWorking}

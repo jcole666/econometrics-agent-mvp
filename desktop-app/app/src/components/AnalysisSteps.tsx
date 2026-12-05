@@ -11,7 +11,7 @@ import {
   TableProperties,
   Wand2
 } from "lucide-react";
-import { type CSSProperties, type Ref } from "react";
+import { type Ref } from "react";
 
 import { MODEL_OPTIONS } from "../modelOptions";
 import type { ModelSettings } from "../modelSettings";
@@ -31,7 +31,6 @@ import type {
   VariableDictPatchPreviewResponse,
   VariableDictionary
 } from "../types";
-import type { PanelId, RailId } from "../workbenchLayout";
 import { ProfileTable, VariableColumnReference } from "./DataStepViews";
 import { CaseDesignContrast, CollaborationCheckpoints, RecommendationView, ResearchPathView } from "./ModelPathViews";
 import { ModelRunCompare } from "./ModelRunCompare";
@@ -64,7 +63,6 @@ export type AnalysisStepsProps = {
   confirmDictionary: (patches: VariableDictPatchItem[]) => Promise<boolean>;
   file: File | null;
   dependentVariable: string;
-  panelStyle: (rail: RailId, panelId: PanelId) => CSSProperties;
   infer: () => void;
   recommend: () => void;
   isWorking: boolean;
@@ -198,7 +196,6 @@ function AnalysisStepPanelsInner(props: AnalysisStepsProps) {
     confirmDictionary,
     file,
     dependentVariable,
-    panelStyle,
     infer,
     recommend,
     isWorking,
@@ -328,7 +325,6 @@ function AnalysisStepPanelsInner(props: AnalysisStepsProps) {
           confirmDictionary={confirmDictionary}
           file={file}
           dependentVariable={dependentVariable}
-          panelStyle={panelStyle}
         />
       ) : activeStep === 2 ? (
         <Step2VariablesPanel
@@ -369,7 +365,6 @@ function AnalysisStepPanelsInner(props: AnalysisStepsProps) {
         />
       ) : activeStep === 3 ? (
         <Step3ModelPathPanel
-          panelStyle={panelStyle}
           modelType={modelType}
           setModelType={setModelType}
           modelGuide={modelGuide}
@@ -494,7 +489,6 @@ export type Step1DataPanelProps = Pick<
   | "confirmDictionary"
   | "file"
   | "dependentVariable"
-  | "panelStyle"
 >;
 
 export function Step1DataPanel(props: Step1DataPanelProps) {
@@ -520,8 +514,7 @@ export function Step1DataPanel(props: Step1DataPanelProps) {
     previewDictionary,
     confirmDictionary,
     file,
-    dependentVariable,
-    panelStyle
+    dependentVariable
   } = props;
 
   return (
@@ -544,7 +537,7 @@ export function Step1DataPanel(props: Step1DataPanelProps) {
           </button>
         </div>
       ) : null}
-      <Panel title="研究问题" icon={<MessageSquare size={17} />} style={panelStyle("main", "question")}>
+      <Panel title="研究问题" icon={<MessageSquare size={17} />}>
         <textarea
           ref={questionInputRef}
           className="question-input"
@@ -792,7 +785,6 @@ export function Step2VariablesPanel(props: Step2VariablesPanelProps) {
 
 export type Step3ModelPathPanelProps = Pick<
   AnalysisStepsProps,
-  | "panelStyle"
   | "modelType"
   | "setModelType"
   | "modelGuide"
@@ -879,7 +871,6 @@ function guideSection(guide: ModelGuideResponse | null, key: string, title: stri
 
 export function Step3ModelPathPanel(props: Step3ModelPathPanelProps) {
   const {
-    panelStyle,
     modelType,
     setModelType,
     modelGuide,
@@ -964,7 +955,7 @@ export function Step3ModelPathPanel(props: Step3ModelPathPanelProps) {
 
   return (
     <div className="dynamic-stack">
-      <Panel title="模型推荐" icon={<Cpu size={17} />} style={panelStyle("main", "recommendation")}>
+      <Panel title="模型推荐" icon={<Cpu size={17} />}>
         <div className="model-command-bar">
           <select value={modelType} onChange={(event) => setModelType(event.target.value)}>
             {MODEL_OPTIONS.map((item) => (
@@ -1140,7 +1131,12 @@ export function Step3ModelPathPanel(props: Step3ModelPathPanelProps) {
         </div>
         <label className="full-width">
           批设定（高级，可改）
-          <textarea value={batchSpecsText} onChange={(event) => setBatchSpecsText(event.target.value)} rows={4} />
+          <textarea
+            className="batch-specs-editor"
+            value={batchSpecsText}
+            onChange={(event) => setBatchSpecsText(event.target.value)}
+            rows={14}
+          />
         </label>
         {batchNotice ? <p className="note">{batchNotice}</p> : null}
         {batchRows.length ? (

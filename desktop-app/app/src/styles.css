@@ -1033,6 +1033,27 @@ body.resizing-panels * {
   flex-direction: column;
   gap: 12px;
 }
+/* 中栏分析步骤：板块跟内容长高，避免小窗内部再滚一层 */
+.dynamic-stack > .panel {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
+.dynamic-stack .code,
+.dynamic-stack .model-guide-body,
+.dynamic-stack .report,
+.dynamic-stack .batch-compare-box {
+  max-height: none;
+  overflow: visible;
+}
+.dynamic-stack .batch-specs-editor,
+.dynamic-stack .full-width textarea {
+  min-height: 220px;
+  max-height: none;
+  overflow: auto;
+  resize: vertical;
+}
 .inline-variable-form,
 .field-profile-workspace,
 .model-command-bar,
@@ -2391,8 +2412,8 @@ body.resizing-panels * {
   line-height: 1.45;
   margin: 6px 0 0;
   color: #33443a;
-  max-height: 280px;
-  overflow: auto;
+  max-height: none;
+  overflow: visible;
 }
 .case-match-list,
 .rdd-candidate-list {
