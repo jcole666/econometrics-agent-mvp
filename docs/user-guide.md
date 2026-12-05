@@ -88,7 +88,9 @@ AI 自填会带「AI 建议」标记，请人工矫正。分隔符支持英文�
 
 ## 10. 相关文档
 
-- [`capability-matrix.md`](capability-matrix.md) — 能力与诚实边界
+- [`capability-matrix.md`](capability-matrix.md) — 能力与诚实边界（唯一宣称源）
+- [`model-guide.md`](model-guide.md) — 模型深讲正文（九模型组稿 + 其余产品模型扩展）
 - [`architecture.md`](architecture.md) — 架构
 - [`../CHANGELOG.md`](../CHANGELOG.md) — 版本变更
-- [`model-check-framework.md`](model-check-framework.md) — 检验框架参考（设计文档，非运行时宣称）
+- [`model-check-framework.md`](model-check-framework.md) — 检验/路由框架参考（非运行时宣称）
+- 对拍夹具：`desktop-app/sidecar/tests/fixtures/docs_models/`

@@ -286,6 +286,7 @@ def _run_logit_with_diag(
     x = sm.add_constant(df[x_names], has_constant="add")
     fitted = sm.Logit(y, x).fit(disp=False)
     result = _extract_results(fitted, model_type="Logit")
+    result.marginal_effects = _extract_marginal_effects(fitted)
     diag, extra = compute_advanced_diagnostics(model_type="Logit", y=y, x=df[x_names])
     return result, diag, extra
 
@@ -305,6 +306,7 @@ def _run_probit_with_diag(
     x = sm.add_constant(df[x_names], has_constant="add")
     fitted = sm.Probit(y, x).fit(disp=False)
     result = _extract_results(fitted, model_type="Probit")
+    result.marginal_effects = _extract_marginal_effects(fitted)
     diag, extra = compute_advanced_diagnostics(model_type="Probit", y=y, x=df[x_names])
     return result, diag, extra
 
@@ -1112,6 +1114,37 @@ def _prepare_panel_frame(
         warnings.append(f"已自动剔除 {dropped} 行缺失或非数值记录。")
 
     return prepared.set_index([entity, time]).sort_index(), warnings
+
+
+def _extract_marginal_effects(fitted: Any) -> list[CoefficientResult] | None:
+    """Average marginal effects at sample average (statsmodels at='overall')."""
+    try:
+        margeff = fitted.get_margeff(at="overall")
+    except Exception:
+        return None
+    try:
+        frame = margeff.summary_frame()
+    except Exception:
+        return None
+    coefficients: list[CoefficientResult] = []
+    for variable in frame.index:
+        row = frame.loc[variable]
+        coefficients.append(
+            CoefficientResult(
+                variable=str(variable),
+                coefficient=_safe_float(row.get("dy/dx") if hasattr(row, "get") else getattr(row, "dy/dx", None)),
+                std_error=_safe_float(row.get("Std. Err.") if hasattr(row, "get") else getattr(row, "Std. Err.", None)),
+                t_statistic=_safe_float(row.get("z") if hasattr(row, "get") else getattr(row, "z", None)),
+                p_value=_safe_float(row.get("Pr(>|z|)") if hasattr(row, "get") else getattr(row, "Pr(>|z|)", None)),
+                ci_lower=_safe_float(row.get("Conf. Int. Low") if hasattr(row, "get") else None),
+                ci_upper=_safe_float(
+                    row.get("Cont. Int. Hi.")
+                    if hasattr(row, "get")
+                    else getattr(row, "Cont. Int. Hi.", None)
+                ),
+            )
+        )
+    return coefficients or None
 
 
 def _extract_results(fitted: Any, model_type: str) -> ModelRunResults:

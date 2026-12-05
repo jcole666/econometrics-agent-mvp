@@ -187,6 +187,10 @@ class ModelRunResults(BaseModel):
     f_pvalue: float | None = None
     log_likelihood: float | None = None
     coefficients: list[CoefficientResult]
+    marginal_effects: list[CoefficientResult] | None = Field(
+        None,
+        description="平均边际效应（AME）；Logit/Probit 成功拟合后由 get_margeff(at='overall') 导出",
+    )
 
 
 class RunModelResponse(BaseModel):

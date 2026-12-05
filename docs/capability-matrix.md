@@ -3,14 +3,16 @@
 本文件记录当前版本**真实具备**的能力。面向用户的宣称以此为准。  
 规划备忘见 [`desktop-app/docs/roadmap.md`](../desktop-app/docs/roadmap.md)（不是宣称清单）。
 
-版本：v0.10.3 · 更新日期：2026-12-02
+版本：v0.10.3 · 更新日期：2026-12-05
+
+模型深讲见 [`model-guide.md`](model-guide.md)。九模型对拍 CSV：`desktop-app/sidecar/tests/fixtures/docs_models/`（不改变本表宣称）。
 
 ## 一、计量模型（22，均可估计）
 
 | 模型 | 实现要点 | 关键诊断 |
 |---|---|---|
 | OLS | HC1 | VIF、残差摘要、BP |
-| Logit / Probit | statsmodels MLE | Y∈{0,1}；类别平衡；VIF |
+| Logit / Probit | statsmodels MLE；AME（`get_margeff(at='overall')` → `marginal_effects`） | Y∈{0,1}；类别平衡；VIF |
 | Poisson / 负二项 | HC1 / NB MLE | 过度分散提示；Poisson 可附残差/VIF |
 | Tobit | 左归并 MLE + 数值 Hessian SE | 归并比例、σ |
 | 分位数回归 | QuantReg | 指定 q |

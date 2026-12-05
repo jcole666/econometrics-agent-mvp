@@ -107,10 +107,11 @@ desktop-app/
   docs/roadmap.md        规划备忘（非事实源）
 docs/
   capability-matrix.md   能力事实来源 ★
+  model-guide.md         模型深讲（九模型组稿 + 其余产品模型）
   user-guide.md          使用说明
   architecture.md        架构
   model-check-framework.md
-  expert-round-2026-12/  专家意见交件（历史设计包，已落地到代码）
+  expert-round-2026-12/  专家/模型组交件（含对拍预案等，非宣称源）
 ```
 
 ## 开发与检查
