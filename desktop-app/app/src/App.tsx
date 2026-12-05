@@ -2429,7 +2429,7 @@ export default function App() {
                 onPointerDown={(event) => startPanelResize("left", "data", event)}
                 onDoubleClick={() => resetPanelRail("left")}
               />
-              <Panel title="版本历史" icon={<History size={17} />} style={panelStyle("left", "versions")}>
+              <Panel title="版本历史" icon={<History size={17} />}>
                 <ModelRunHistory
                   runs={runs}
                   checkpoints={checkpointRecords}

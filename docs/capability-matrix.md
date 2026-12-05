@@ -1,6 +1,6 @@
 # 能力矩阵
 
-当前版本（v0.10.3）实际可用的功能一览。规划想法另见 [`desktop-app/docs/roadmap.md`](../desktop-app/docs/roadmap.md)。
+当前版本（v0.10.4）实际可用的功能一览。规划想法另见 [`desktop-app/docs/roadmap.md`](../desktop-app/docs/roadmap.md)。
 
 更新日期：2026-12-05
 

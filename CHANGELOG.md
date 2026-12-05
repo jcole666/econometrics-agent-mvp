@@ -2,6 +2,11 @@
 
 本项目从 v0.7.0 开始记录变更。版本号遵循语义化版本：主版本用于不兼容变更，次版本用于功能或行为变更，修订版本用于修复。
 
+## 0.10.4 — 工作台板块展开
+
+- 中栏分析步骤与左侧版本历史改为随内容完整展开，滚动放在板块之间，减少小窗内上下滑动。
+- 左侧版本摘要在窄栏换行显示完整变量信息。
+
 ## 0.10.3 — 工程打磨（拆分 / CI / 离线聊天 / 打包）
 
 - 前端拆分：`resultFormatters` / `researchPath` / `modelOptions` / `modelWorkflow`，以及 `WorkbenchChrome`、`DataStepViews`、`ModelPathViews`、`AnalysisFlow`、`AnalysisSteps`；`RunResultPanel` 共用 formatters。

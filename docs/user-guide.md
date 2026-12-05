@@ -1,4 +1,4 @@
-# 小计使用说明（v0.10.3）
+# 小计使用说明（v0.10.4）
 
 功能范围以 [`capability-matrix.md`](capability-matrix.md) 为准。
 

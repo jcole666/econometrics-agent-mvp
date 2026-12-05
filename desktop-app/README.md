@@ -2,12 +2,12 @@
 
 桌面版计量建模工作台。Electron 管窗口生命周期，Python sidecar 管本地数据分析、估计、RAG、报告。
 
-**产品版本：v0.10.3** · 功能一览：仓库根目录 [`docs/capability-matrix.md`](../docs/capability-matrix.md)
+**产品版本：v0.10.4** · 功能一览：仓库根目录 [`docs/capability-matrix.md`](../docs/capability-matrix.md)
 
 ## 目录
 
 ```text
-app/          React 界面 + Electron 主进程（当前 package.json = 0.10.3）
+app/          React 界面 + Electron 主进程（当前 package.json = 0.10.4）
 sidecar/      FastAPI 本地分析服务
 examples/     示例数据
 scripts/      构建 / 打包脚本

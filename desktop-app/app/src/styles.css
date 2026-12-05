@@ -498,12 +498,13 @@ body.resizing-panels * {
   border: 1px solid #d5ddd8;
   border-radius: 12px;
   background: #f4f7f5;
-  max-height: 180px;
-  overflow: auto;
+  max-height: none;
+  overflow: visible;
   margin-bottom: 10px;
 }
 .version-tree.is-minimap .version-tree-scroll {
-  max-height: 160px;
+  max-height: none;
+  overflow: visible;
   padding: 8px;
 }
 .version-tree.is-minimap .version-tree-hint,
@@ -883,19 +884,27 @@ body.resizing-panels * {
 .rail-left {
   height: 100%;
   min-height: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
-.rail-left > .resizable-panel:last-of-type {
-  flex: 1 1 auto !important;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+/* 左侧板块随内容长高，滚动放在整列，避免版本历史内部再滚一层 */
+.rail-left > .panel:not(.resizable-panel) {
+  flex: 0 0 auto;
+  height: auto;
+  max-height: none;
+  overflow: visible;
 }
-.rail-left > .resizable-panel:last-of-type .run-history {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
+.rail-left .run-history,
+.rail-left .version-tree,
+.rail-left .run-timeline {
+  max-height: none;
+  overflow: visible;
+}
+.rail-left .version-minimap,
+.rail-left .version-tree-scroll {
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: visible;
 }
 .rail-main {
   overflow-x: hidden;
@@ -3638,6 +3647,12 @@ body.resizing-panels * {
   color: #314039;
   font-size: 12px;
 }
+.run-history-compact .run-beat-summary {
+  overflow: visible;
+  text-overflow: unset;
+  white-space: normal;
+  line-height: 1.35;
+}
 .run-beat-meta {
   color: #8a9690;
   font-size: 11px;
@@ -3667,9 +3682,15 @@ body.resizing-panels * {
 }
 .run-history-compact .run-beat-line {
   grid-template-columns: auto auto auto minmax(0, 1fr);
+  align-items: start;
 }
 .run-history-compact .run-beat-meta {
   display: none;
+}
+.run-history-compact .run-beat-check,
+.run-history-compact .run-beat-id,
+.run-history-compact .run-chip {
+  margin-top: 2px;
 }
 .run-parent,
 .run-time {
