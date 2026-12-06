@@ -180,7 +180,9 @@ def test_prompt_separates_core_and_controls() -> None:
     assert "核心解释变量" in system
     assert "控制变量" in system
 
-    payload = json.loads(messages[1]["content"])
+    # 指南 RAG 会在 system 与 user JSON 之间插入一条 system 消息，载荷在 user 角色上。
+    user = next(item for item in messages if item["role"] == "user")
+    payload = json.loads(user["content"])
     assert payload["variables"]["controls"] == ["人力资本", "宽带接入率"]
     assert [item["column"] for item in payload["variables"]["independent"]] == ["数字经济发展指数"]
 
