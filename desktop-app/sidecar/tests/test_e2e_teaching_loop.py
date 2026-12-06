@@ -285,4 +285,6 @@ def test_legacy_features_still_work_after_new_loop() -> None:
         },
     )
     assert chat.status_code == 200
-    assert chat.json()["provider"] == "model_error"
+    # 未配置模型时走本地答复，不再报 model_error（那是已配置但调用失败的路径）。
+    assert chat.json()["provider"] == "local-fallback"
+    assert "本地" in chat.json()["reply"]

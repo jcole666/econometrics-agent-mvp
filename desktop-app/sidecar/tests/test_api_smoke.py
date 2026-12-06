@@ -316,6 +316,6 @@ def test_report_interprets_model_results() -> None:
 
     assert response.status_code == 200
     markdown = response.json()["markdown"]
-    assert "核心变量：数字经济发展指数 为正向" in markdown
+    assert "核心变量：数字经济发展指数 的系数为 0.42（正向）" in markdown
     assert "5% 水平显著项：数字经济发展指数" in markdown
-    assert "解释边界：固定效应" in markdown
+    assert "解释边界：在未额外论证识别策略前，应把系数理解为条件相关关系。" in markdown
