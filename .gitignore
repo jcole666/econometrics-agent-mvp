@@ -24,3 +24,5 @@ desktop-workbench/
 tmp/
 release-*/
 .local_project_data/
+.pytest_cache/
+desktop-app/app/scripts/

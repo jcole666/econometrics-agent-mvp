@@ -1,6 +1,6 @@
 {
   "name": "econometrics-agent-workbench",
-  "version": "0.10.5",
+  "version": "0.10.6",
   "description": "Desktop workbench for econometric model selection, execution, and reporting.",
   "author": "jcole666",
   "private": true,

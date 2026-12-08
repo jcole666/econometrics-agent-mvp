@@ -1,6 +1,6 @@
 ﻿# 小计（计量建模工作台）模型选择与前提条件检验动态指导框架
 
-> 本文是模型选择与前提检验的**设计参考**。功能范围以 [`capability-matrix.md`](capability-matrix.md) 为准（v0.10.5，22 个模型）。模型正文见 [`model-guide.md`](model-guide.md)。
+> 本文是模型选择与前提检验的**设计参考**。功能范围以 [`capability-matrix.md`](capability-matrix.md) 为准（v0.10.6，22 个模型）。模型正文见 [`model-guide.md`](model-guide.md)。
 
 **文档版本**：v2.2（框架参考）  
 **更新日期**：2026-12-05  
