@@ -2,6 +2,17 @@
 
 本项目从 v0.7.0 开始记录变更。版本号遵循语义化版本：主版本用于不兼容变更，次版本用于功能或行为变更，修订版本用于修复。
 
+## 未发布 — 文档与实现对账
+
+- RDD 默认带宽改为 `0.5×SD(X)`。此前代码用 1×SD，和文档、向导里的说法都不一致；`/run-model` 的 warnings 现在写明带宽以及它是默认值还是用户指定。
+- 模型推荐文案删掉「规划中 / 仅模板」：这 11 个模型（模糊 RDD、交错 DID、GMM、合成控制、空间、DoubleML、Heckman、PSM、Tobit、负二项、分位数）都已能真实估计。
+- `model-guide.md` 对齐实现：RDD 不再是「三角核 + 可加二次项」，DID / IV / 面板 FE 的参数名与代码一致（去掉并不存在的 `did_fixed_effects`、`cluster_column`、`endogenous_variable`、`fuzzy_treatment`），模糊 RDD 标为真实执行。
+- RDD 报告模板不再写「未发现操纵证据」，改为按二项近似的密度提示表述。
+- 使用说明的开头改成 Release 里的实际文件名。
+- `docs/expert-round-2026-12/04-rdd-candidates` 规格对齐 v0.10.5 扫描（HC1、Bonferroni、采用后写入）。
+- 冻结点 `model_defaults` 增加 RDD 快照：`cutoff_source`、`cutoff_rank`、`bandwidth_rule`、`scan_id`、`scan_timestamp`、`scan_parameters`。
+- 解读校验禁止「识别出断点 / 已通过操纵检验 / 最优断点」等断点断言。
+
 ## 0.10.5 — RDD 候选扫描加严
 
 - `POST /rdd/scan` 改为局部线性（HC1）并按候选数做 Bonferroni 校正。没有通过校正时 `message` 仍是「未发现」，不再把 p 最小的位置当成建议断点。

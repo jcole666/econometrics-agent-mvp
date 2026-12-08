@@ -2,7 +2,7 @@
 
 **落位**：`desktop-app/sidecar/tests/fixtures/docs_models/`（由微信包 `docs_models/test-data` 合并）  
 **版本**：v1.0　**生成日期**：2026-12-05  
-**对应文档**：仓库 `docs/model-guide.md`；功能范围以 `docs/capability-matrix.md`（v0.10.3，22 模型）为准  
+**对应文档**：仓库 `docs/model-guide.md`；功能范围以 `docs/capability-matrix.md`（v0.10.5，22 模型）为准  
 **数据目录**：`data/`
 
 > 本夹具按「九模型」叙事编写；产品另有事件研究/交错 DID/合成控制等，不必强行塞进本套 CSV。

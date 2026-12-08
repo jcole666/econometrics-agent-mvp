@@ -85,6 +85,15 @@ def test_causal_claim_is_rejected() -> None:
     assert any("因果" in item for item in problems)
 
 
+def test_rdd_claim_phrases_are_rejected() -> None:
+    sections = GOOD_SECTIONS.model_copy(
+        update={"reliability_limits": "扫描已识别出断点，且已通过操纵检验。"}
+    )
+    problems = validate_explanation(sections, RESULTS)
+
+    assert any("断点" in item or "操纵" in item for item in problems)
+
+
 def test_unrun_test_cannot_claim_passed() -> None:
     sections = GOOD_SECTIONS.model_copy(
         update={"reliability_limits": "平行趋势检验已通过，结果可靠。"}

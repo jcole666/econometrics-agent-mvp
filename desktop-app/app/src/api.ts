@@ -231,7 +231,15 @@ export async function scanRddCandidates(
   alpha = 0.05,
   minSideN = 20,
   bandwidth?: number | null
-): Promise<{ status: string; message?: string | null; candidates: Array<Record<string, unknown>> }> {
+): Promise<{
+  status: string;
+  message?: string | null;
+  candidates: Array<Record<string, unknown>>;
+  tested_cutoffs?: number;
+  alpha?: number;
+  min_side_n?: number;
+  parameters?: Record<string, unknown>;
+}> {
   const form = new FormData();
   form.append("file", file);
   form.append("y", y);

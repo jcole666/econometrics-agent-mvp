@@ -1,6 +1,6 @@
 ﻿# 小计（计量建模工作台）模型选择与前提条件检验动态指导框架
 
-> 本文是模型选择与前提检验的**设计参考**。功能范围以 [`capability-matrix.md`](capability-matrix.md) 为准（v0.10.3，22 个模型）。模型正文见 [`model-guide.md`](model-guide.md)。
+> 本文是模型选择与前提检验的**设计参考**。功能范围以 [`capability-matrix.md`](capability-matrix.md) 为准（v0.10.5，22 个模型）。模型正文见 [`model-guide.md`](model-guide.md)。
 
 **文档版本**：v2.2（框架参考）  
 **更新日期**：2026-12-05  
@@ -131,7 +131,7 @@ Agent在检验失败时，根据严重级别决定处理方式：
 
 ### 1.2 模型执行能力矩阵（摘要；完整表见 capability-matrix）
 
-| 模型 | 推荐 | 执行 | 状态（v0.10.2） |
+| 模型 | 推荐 | 执行 | 状态 |
 |------|------|------|----------------|
 | OLS / Logit / Probit / 面板 FE 等 | /recommend-model | /run-model | ✅ 可估计 |
 | DID / 事件研究 / 交错 DID / 合成控制 | 同上 | /run-model | ✅ 可估计（实现说明见矩阵） |

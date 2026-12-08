@@ -33,6 +33,17 @@ BANNED_CAUSAL_PHRASES = (
     "必然导致",
     "可以断定因果",
 )
+BANNED_RDD_PHRASES = (
+    "识别出断点",
+    "确认存在断点",
+    "证明存在断点",
+    "断点有效",
+    "最优断点",
+    "已通过操纵检验",
+    "通过操纵检验",
+    "无操纵风险",
+    "不存在操纵",
+)
 UNRUN_CHECK_KEYWORDS = (
     "平行趋势",
     "安慰剂",
@@ -128,6 +139,12 @@ def validate_explanation(sections: ExplanationSections, results: ModelRunResults
     for phrase in BANNED_CAUSAL_PHRASES:
         if phrase in whole:
             problems.append(f"出现因果断言「{phrase}」，OLS / 面板固定效应只能讲相关。")
+
+    for phrase in BANNED_RDD_PHRASES:
+        if phrase in whole:
+            problems.append(
+                f"出现断点/操纵禁语「{phrase}」；扫描候选不能写成已确认断点或已通过操纵检验。"
+            )
 
     for sentence in _SENTENCE_SPLIT.split(whole):
         if "通过" in sentence and any(keyword in sentence for keyword in UNRUN_CHECK_KEYWORDS):

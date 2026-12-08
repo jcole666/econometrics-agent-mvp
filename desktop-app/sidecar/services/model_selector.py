@@ -17,7 +17,7 @@ def select_model(request: ModelRequest) -> tuple[str, str, list[str]]:
         if _has_any(text, ["fuzzy", "模糊"]):
             return (
                 "Fuzzy RDD",
-                "研究问题像模糊断点（断点改变处理概率）。本轮 Fuzzy RDD 仍在规划中，可先用锐断点 RDD 做探索，并准备第一阶段跳跃论证。",
+                "研究问题像模糊断点（断点改变处理概率）。本版可以真实估计：用断点处 above 作为处理的工具变量跑 2SLS，报告第一阶段强度与 LATE。",
                 ["确认执行变量与断点", "检查断点处处理概率跳跃", "弱工具与连续性假设", "替代：锐断点 RDD 或 IV-2SLS"],
             )
         return (
@@ -33,7 +33,7 @@ def select_model(request: ModelRequest) -> tuple[str, str, list[str]]:
         if _has_any(text, ["staggered", "交错", "异时", "rollout", "分批"]):
             return (
                 "Staggered DID",
-                "处理时点可能交错。异质性稳健交错 DID 仍在规划中；可先做基准 DID/事件研究叙事，并避免过度解读简单 TWFE。",
+                "处理时点可能交错。本版按 CS 风格组-时 ATT 估计，不套用简单 TWFE；报告时说明对照组是「从未处理」还是「尚未处理」。",
                 ["确认各单位处理时点", "检查政策前趋势", "谨慎使用双向固定效应加权", "替代：事件研究或合成控制"],
             )
         return (
@@ -46,7 +46,7 @@ def select_model(request: ModelRequest) -> tuple[str, str, list[str]]:
         if _has_any(text, ["gmm", "广义矩", "动态面板"]):
             return (
                 "GMM",
-                "研究问题提到 GMM/动态面板矩条件。GMM 本轮仍在规划中；若已有明确工具，可先用 IV-2SLS 做静态基准。",
+                "研究问题提到 GMM/动态面板矩条件。本版跑一步差分 GMM；系统 GMM（Blundell–Bond）尚未接入，需要时先说明。",
                 ["写清矩条件", "过度识别与弱工具诊断", "工具扩散风险", "替代：IV-2SLS 或固定效应"],
             )
         return (
@@ -58,7 +58,7 @@ def select_model(request: ModelRequest) -> tuple[str, str, list[str]]:
     if _has_any(text, ["synthetic control", "合成控制", "scm"]):
         return (
             "Synthetic Control",
-            "研究设计像少数处理单位的合成控制。该能力仍在规划中，可先整理供体池与预处理拟合目标。",
+            "研究设计像少数处理单位的合成控制。本版用凸权重 + 供体安慰剂估计，先整理好供体池与预处理拟合目标。",
             ["确认处理单位与供体池", "检查预处理拟合", "安慰剂检验", "替代：DID 或面板固定效应"],
         )
 
@@ -66,35 +66,35 @@ def select_model(request: ModelRequest) -> tuple[str, str, list[str]]:
         model = "SpatialError" if _has_any(text, ["误差", "sem", "error"]) else "SpatialLag"
         return (
             model,
-            "研究问题涉及空间依赖。空间模型本轮仍在规划中，需要先准备权重矩阵（邻接或经纬度）。",
+            "研究问题涉及空间依赖。本版可估计空间滞后/误差，先把权重矩阵准备好（邻接或经纬度）；横截面设定，不覆盖面板空间。",
             ["准备空间权重", "确认横截面设定（面板空间不在范围）", "报告空间参数显著性", "替代：OLS/面板固定效应 + 聚类"],
         )
 
     if _has_any(text, ["doubleml", "double ml", "双重机器学习", "debiased", "高维控制"]):
         return (
             "DoubleML-PLR",
-            "高维或灵活控制场景可考虑 DoubleML。本轮估计仍在规划中，可先明确处理变量与控制集。",
+            "高维或灵活控制场景可考虑 DoubleML。本版可估计 PLR / IRM，前提是处理变量与控制集明确，并说明它不解决不可观测混淆。",
             ["指定学习器与交叉拟合折数", "区分 PLR/IRM 设定", "报告效应区间而非 ML 拟合优度", "替代：IV-2SLS 或面板固定效应"],
         )
 
     if _has_any(text, ["heckman", "样本选择", "selection"]):
         return (
             "Heckman",
-            "结果可能只在选中样本中可观测。Heckman 本轮规划中，请先准备选择方程排除限制。",
+            "结果可能只在选中样本中可观测。本版用两步 Heckman 估计，请先准备选择方程与排除限制。",
             ["定义选择方程", "论证排除限制", "报告逆米尔斯比", "替代：截断样本上的谨慎 OLS"],
         )
 
     if _has_any(text, ["匹配", "psm", "propensity", "倾向得分"]):
         return (
             "PSM",
-            "可观测选择下可考虑倾向得分匹配。本轮规划中，请先检查共同支撑与平衡性指标设计。",
+            "可观测选择下可考虑倾向得分匹配。本版用共同支撑修剪 + 卡尺 1:1 + bootstrap 标准误，重点看平衡性。",
             ["选择协变量", "共同支撑", "平衡性检验", "替代：回归调整或双重稳健方法"],
         )
 
     if _has_any(text, ["tobit", "归并", "删失", "censored", "堆积在0"]):
         return (
             "Tobit",
-            "结果存在归并/删失特征。Tobit 本轮规划中，可先用 OLS 做对照并说明堆积点。",
+            "结果存在归并/删失特征。本版用左归并 MLE 估计，先确认归并点，再决定要不要拿 OLS 做对照。",
             ["确认归并点", "报告边际效应口径", "正态假设敏感性", "替代：两部模型或样本选择模型"],
         )
 
@@ -102,7 +102,7 @@ def select_model(request: ModelRequest) -> tuple[str, str, list[str]]:
         if _has_any(text, ["负二项", "overdispers", "过度分散", "nbreg"]):
             return (
                 "Negative Binomial",
-                "计数且可能过度分散。负二项本轮规划中；可先跑 Poisson 看均值-方差关系。",
+                "计数且可能过度分散。本版可直接估计负二项，并与 Poisson 对照看均值-方差关系。",
                 ["检查方差是否远大于均值", "对照 Poisson", "报告发生率比", "替代：Poisson 或线性模型对数变换"],
             )
         return (
@@ -134,7 +134,7 @@ def select_model(request: ModelRequest) -> tuple[str, str, list[str]]:
     if _has_any(text, ["quantile", "分位数", "中位数回归"]):
         return (
             "Quantile Regression",
-            "你关心分布不同分位点的效应。分位数回归本轮规划中，可先用 OLS 报告均值效应作对照。",
+            "你关心分布不同分位点的效应。本版可直接估计分位数回归，先选定分位点，再和 OLS 的均值效应对照。",
             ["选定分位点", "报告分位系数差异", "注意推断方法", "替代：OLS 或分位处理效应框架"],
         )
 
