@@ -2216,7 +2216,7 @@ export default function App() {
       <header className="topbar">
         <div className="topbar-left">
           <div>
-            <p className="eyebrow">计量建模小计 · v0.10.3</p>
+            <p className="eyebrow">计量建模小计 · v0.10.5</p>
             <h1>研究工作台</h1>
           </div>
         </div>

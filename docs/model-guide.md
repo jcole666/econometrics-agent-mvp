@@ -1,6 +1,6 @@
 # 小计模型使用手册
 
-功能范围以 [`capability-matrix.md`](capability-matrix.md) 为准（v0.10.3，目录内 22 个模型）。  
+功能范围以 [`capability-matrix.md`](capability-matrix.md) 为准（v0.10.5，目录内 22 个模型）。  
 第 0–9 章讲常用模型；第 13 章补齐其余模型。短版说明在 `desktop-app/sidecar/model_guides/`。
 
 **文档版本**：v3.3  
