@@ -1049,24 +1049,31 @@ export function Step3ModelPathPanel(props: Step3ModelPathPanelProps) {
               {rddScanNotice ? <p className="note">{rddScanNotice}</p> : null}
               {rddCandidates.length ? (
                 <ul className="rdd-candidate-list">
-                  {rddCandidates.map((item, index) => (
-                    <li key={`${String(item.running)}-${index}`}>
-                      <button
-                        type="button"
-                        className="secondary"
-                        onClick={() => {
-                          if (item.running) setRunningVariable(String(item.running));
-                          if (item.cutoff != null) setRddCutoff(String(item.cutoff));
-                          if (item.bandwidth != null) setRddBandwidth(String(item.bandwidth));
-                        }}
-                      >
-                        {String(item.running ?? runningVariable)} @ {String(item.cutoff)}
-                      </button>
-                      <span className="note">
-                        （nL={String(item.n_left)} nR={String(item.n_right)} jump_p={String(item.jump_p)}）
-                      </span>
-                    </li>
-                  ))}
+                  {rddCandidates.map((item, index) => {
+                    const running = String(item.running_column ?? item.running ?? "");
+                    const adjusted = item.p_adjusted ?? item.jump_p;
+                    return (
+                      <li key={`${running}-${String(item.cutoff)}-${index}`}>
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => {
+                            if (running) setRunningVariable(running);
+                            if (item.cutoff != null) setRddCutoff(String(item.cutoff));
+                            if (item.bandwidth != null) setRddBandwidth(String(item.bandwidth));
+                          }}
+                        >
+                          采用
+                        </button>
+                        <span className="note">
+                          候选断点 {index + 1}：{running || "—"} @ {String(item.cutoff)}
+                          （左 {String(item.n_left)} / 右 {String(item.n_right)}，跳跃 {String(item.jump)}，校正 p{" "}
+                          {String(adjusted)}，带宽 {String(item.bandwidth)}
+                          {item.bandwidth_rule ? `，${String(item.bandwidth_rule)}` : ""}）
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : null}
             </div>

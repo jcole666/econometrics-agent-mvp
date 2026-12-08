@@ -1016,13 +1016,12 @@ export default function App() {
       const candidates = result.candidates ?? [];
       setRddCandidates(candidates);
       if (candidates.length > 0) {
-        const best = candidates[0];
-        if (best.running) setRunningVariable(String(best.running));
-        if (best.cutoff != null) setRddCutoff(String(best.cutoff));
-        if (best.bandwidth != null) setRddBandwidth(String(best.bandwidth));
-        setRddScanNotice(`已选定候选：${String(best.running ?? "—")} @ cutoff ${String(best.cutoff ?? "—")}`);
+        setRddScanNotice(
+          result.message ||
+            `扫描得到 ${candidates.length} 个候选断点。点「采用」后才会写入执行变量、cutoff 和带宽。`
+        );
       } else {
-        setRddScanNotice(result.message || "未发现候选断点。");
+        setRddScanNotice(result.message || "未发现");
       }
     } catch (error) {
       setRddScanNotice(error instanceof Error ? error.message : "断点扫描失败。");
@@ -1095,11 +1094,11 @@ export default function App() {
         try {
           const scan = await scanRddCandidates(file, dependentVariable.trim(), columns, 0.05, 20);
           if (scan.candidates?.length) {
-            const best = scan.candidates[0];
-            if (best.running) setRunningVariable(String(best.running));
-            if (best.cutoff != null) setRddCutoff(String(best.cutoff));
-            if (best.bandwidth != null) setRddBandwidth(String(best.bandwidth));
-            setAutofillHints((current) => [...current, "已附带 RDD 断点扫描建议。"]);
+            setRddCandidates(scan.candidates);
+            setAutofillHints((current) => [
+              ...current,
+              "扫描到候选断点，请在模型页点「采用」后再估计。"
+            ]);
           }
         } catch {
           // 自动填表失败时保持用户已填内容
