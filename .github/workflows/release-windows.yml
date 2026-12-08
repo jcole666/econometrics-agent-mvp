@@ -1,0 +1,94 @@
+name: 发布 Windows 便携版
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要发布的版本标签，例如 v0.10.5；留空则用当前 package.json 版本"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: 打包并发布
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20.19"
+          cache: npm
+          cache-dependency-path: desktop-app/app/package-lock.json
+
+      - name: 读取版本号
+        id: version
+        shell: pwsh
+        run: |
+          $pkg = Get-Content desktop-app/app/package.json | ConvertFrom-Json
+          $version = [string]$pkg.version
+          $tag = "${{ github.event.inputs.tag }}"
+          if (-not $tag) { $tag = $env:GITHUB_REF_NAME }
+          if (-not $tag -or $tag -notlike "v*") { $tag = "v$version" }
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "version=$version tag=$tag"
+
+      - name: 打包 Windows 便携版
+        shell: pwsh
+        env:
+          ELECTRON_BUILDER_BINARIES_MIRROR: https://npmmirror.com/mirrors/electron-builder-binaries/
+        run: |
+          .\package-windows.ps1 -RebuildSidecar -ForceRebuild
+
+      - name: 校验产物
+        id: artifact
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $exe = "desktop-app\app\release\Econometrics-Agent-Workbench-$version-portable.exe"
+          if (-not (Test-Path -LiteralPath $exe)) {
+            throw "Missing portable exe: $exe"
+          }
+          $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath "$exe.sha256" -Value $hash -NoNewline
+          "exe=$exe" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "sha=$exe.sha256" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Built $exe"
+          Write-Host "SHA256 $hash"
+
+      - name: 创建 GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: 小计 v${{ steps.version.outputs.version }}
+          generate_release_notes: false
+          body: |
+            ## 摘要
+            - RDD 候选扫描改为局部线性（HC1）并做 Bonferroni 校正
+            - 未通过校正时仍返回「未发现」，不再自动当成建议断点
+            - 界面点「采用」后才写入执行变量、cutoff 与带宽
+            - 产品版本同步为 v${{ steps.version.outputs.version }}
+
+            ## 下载
+            便携版：`Econometrics-Agent-Workbench-${{ steps.version.outputs.version }}-portable.exe`
+
+            ```powershell
+            Get-FileHash .\Econometrics-Agent-Workbench-${{ steps.version.outputs.version }}-portable.exe -Algorithm SHA256
+            ```
+          files: |
+            ${{ steps.artifact.outputs.exe }}
+            ${{ steps.artifact.outputs.sha }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
