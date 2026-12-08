@@ -1,6 +1,6 @@
 # 小计模型使用手册
 
-功能范围以 [`capability-matrix.md`](capability-matrix.md) 为准（v0.10.3，目录内 22 个模型）。  
+功能范围以 [`capability-matrix.md`](capability-matrix.md) 为准（v0.10.5，目录内 22 个模型）。  
 第 0–9 章讲常用模型；第 13 章补齐其余模型。短版说明在 `desktop-app/sidecar/model_guides/`。
 
 **文档版本**：v3.3  
@@ -512,7 +512,7 @@ RDD 的结论只在 $c\pm h$ 内成立，**不能写成"该政策对全体样本
 状态：◐ 本轮升级（v0.9.0 仅模板）。
 接口标识：`RDD`。
 参数：`dependent_variable`、`independent_variables`、`running_variable`、`cutoff`、`bandwidth`、`fuzzy_treatment`（仅模板）。
-实现：`_run_rdd()`，局部线性（可加二次项）、三角核、两侧分别估计、稳健标准误；默认带宽 `0.5×SD(X)`，断点缺失时不执行。断点候选扫描由 `rdd_scan.py` 提供。模糊 RDD 仅模板（◇），不进入真实执行。
+实现：`_run_rdd()`，局部线性（可加二次项）、三角核、两侧分别估计、稳健标准误；默认带宽 `0.5×SD(X)`，断点缺失时不执行。断点候选扫描由 `rdd_scan.py` 提供：局部线性加 HC1，按候选数做 Bonferroni 校正；没有通过校正则返回「未发现」。界面只列出候选，点「采用」后才写入 cutoff。模糊 RDD 仅模板（◇），不进入真实执行。
 回退：底层带宽选择不可用时，使用 `0.5×SD(X)` 的规则带宽并在界面显示实际取值；不得回退到 1×SD。
 
 ### 6.10 与相邻模型的区别

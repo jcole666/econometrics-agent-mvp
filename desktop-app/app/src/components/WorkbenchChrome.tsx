@@ -80,7 +80,7 @@ export function UserGuideView() {
   return (
     <div className="guide-body">
       <div className="guide-lead">
-        <strong>从数据到报告的完整流程（v0.10.3）</strong>
+        <strong>从数据到报告的完整流程（v0.10.5）</strong>
         <span>按下面顺序走一遍，就能完成一次建模练习或论文建模草稿。能力边界见 docs/capability-matrix.md。</span>
       </div>
       <div className="guide-grid">

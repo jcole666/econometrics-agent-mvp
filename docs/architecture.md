@@ -1,4 +1,4 @@
-# Architecture（v0.10.3）
+# Architecture（v0.10.5）
 
 当前只保留桌面应用主线。能力事实见 [`capability-matrix.md`](capability-matrix.md)。
 

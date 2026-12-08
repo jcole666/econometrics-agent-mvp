@@ -1,8 +1,8 @@
 # 能力矩阵
 
-当前版本（v0.10.4）实际可用的功能一览。规划想法另见 [`desktop-app/docs/roadmap.md`](../desktop-app/docs/roadmap.md)。
+当前版本（v0.10.5）实际可用的功能一览。规划想法另见 [`desktop-app/docs/roadmap.md`](../desktop-app/docs/roadmap.md)。
 
-更新日期：2026-12-05
+更新日期：2026-12-08
 
 模型说明见 [`model-guide.md`](model-guide.md)。对拍用 CSV 在 `desktop-app/sidecar/tests/fixtures/docs_models/`。
 
@@ -38,7 +38,7 @@
 | 变量单位 / 口径 / 来源与「待核」 | 已实现（schema + 推断 + 结果表） |
 | 冻结点 + 批并行 | 已实现（可编辑设定表；对比 / 导出 / 重跑） |
 | 版本图（parent / checkpoint） | 已实现（HEAD、minimap、恢复冻结点；`GET /checkpoints` + `/version-graph`） |
-| RDD 候选扫描 | `POST /rdd/scan`（含 density_p；界面可选） |
+| RDD 候选扫描 | `POST /rdd/scan`（局部线性 HC1、Bonferroni、density_p；未通过校正为「未发现」；界面点「采用」才写入） |
 | IV / DID / RDD 识别助手 | 已实现（面板 + 聊天关键词 + HTTP） |
 | 模型 / 案例本地检索 | 已实现（指南注入聊天 / 解读 / 推荐；案例设计对照） |
 | 诊断缺口 / 项目记忆 | 已实现（missing_checks；聊天带上 HEAD / 最近 runs / 冻结点） |

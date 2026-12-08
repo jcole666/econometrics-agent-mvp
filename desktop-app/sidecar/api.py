@@ -377,7 +377,7 @@ def export_batch_endpoint(batch_id: str, dataset_id: str | None = None, format: 
 @app.post("/rdd/scan")
 async def rdd_scan_endpoint(
     file: UploadFile = File(...),
-    y: str = Form(...),
+    y: str = Form(""),
     columns: str = Form(""),
     alpha: float = Form(0.05),
     min_side_n: int = Form(20),
@@ -386,7 +386,8 @@ async def rdd_scan_endpoint(
     try:
         df = await read_upload_dataframe(file)
         cols = [item.strip() for item in columns.split(",") if item.strip()] or None
-        return scan_rdd_candidates(df, y_column=y, columns=cols, alpha=alpha, min_side_n=min_side_n, bandwidth=bandwidth)
+        y_name = y.strip() or None
+        return scan_rdd_candidates(df, y_column=y_name, columns=cols, alpha=alpha, min_side_n=min_side_n, bandwidth=bandwidth)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
