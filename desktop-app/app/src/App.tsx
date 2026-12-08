@@ -235,6 +235,17 @@ export default function App() {
   const [quantile, setQuantile] = useState("");
   const [rddCutoff, setRddCutoff] = useState("");
   const [rddBandwidth, setRddBandwidth] = useState("");
+  const [rddCutoffSource, setRddCutoffSource] = useState<"scan" | "user" | null>(null);
+  const [rddCutoffRank, setRddCutoffRank] = useState<number | null>(null);
+  const [rddBandwidthRule, setRddBandwidthRule] = useState<string | null>(null);
+  const [rddScanMeta, setRddScanMeta] = useState<{
+    scan_id: string;
+    scan_timestamp: string;
+    tested_cutoffs?: number;
+    alpha?: number;
+    min_side_n?: number;
+    parameters?: Record<string, unknown>;
+  } | null>(null);
   const [spatialMode, setSpatialMode] = useState<SpatialMode>("latlon");
   const [spatialLat, setSpatialLat] = useState("");
   const [spatialLon, setSpatialLon] = useState("");
@@ -674,8 +685,15 @@ export default function App() {
       setPolicyPeriod(String(next.policy_period));
     }
     if (next.quantile != null && Number.isFinite(next.quantile)) setQuantile(String(next.quantile));
-    if (next.cutoff != null && Number.isFinite(next.cutoff)) setRddCutoff(String(next.cutoff));
-    if (next.bandwidth != null && Number.isFinite(next.bandwidth)) setRddBandwidth(String(next.bandwidth));
+    if (next.cutoff != null && Number.isFinite(next.cutoff)) {
+      setRddCutoff(String(next.cutoff));
+      setRddCutoffSource("user");
+      setRddCutoffRank(null);
+    }
+    if (next.bandwidth != null && Number.isFinite(next.bandwidth)) {
+      setRddBandwidth(String(next.bandwidth));
+      setRddBandwidthRule("user");
+    }
     if (options?.fromAi) {
       setAiSuggested({
         dependent: Boolean(next.dependent_variable),
@@ -781,7 +799,21 @@ export default function App() {
         policy_period: policyPeriod.trim() === "" ? null : Number(policyPeriod),
         quantile: quantile.trim() === "" ? null : Number(quantile),
         cutoff: rddCutoff.trim() === "" ? null : Number(rddCutoff),
-        bandwidth: rddBandwidth.trim() === "" ? null : Number(rddBandwidth)
+        bandwidth: rddBandwidth.trim() === "" ? null : Number(rddBandwidth),
+        cutoff_source: rddCutoff.trim() === "" ? null : rddCutoffSource,
+        cutoff_rank: rddCutoffSource === "scan" ? rddCutoffRank : null,
+        bandwidth_rule: rddBandwidth.trim() === "" ? null : rddBandwidthRule,
+        scan_id: rddCutoffSource === "scan" ? rddScanMeta?.scan_id ?? null : null,
+        scan_timestamp: rddCutoffSource === "scan" ? rddScanMeta?.scan_timestamp ?? null : null,
+        scan_parameters:
+          rddCutoffSource === "scan" && rddScanMeta
+            ? {
+                alpha: rddScanMeta.alpha,
+                min_side_n: rddScanMeta.min_side_n,
+                tested_cutoffs: rddScanMeta.tested_cutoffs,
+                ...(rddScanMeta.parameters ?? {})
+              }
+            : null
       }
     });
     setActiveCheckpointId(checkpoint.checkpoint_id);
@@ -822,6 +854,43 @@ export default function App() {
       if (defaults.quantile != null) setQuantile(String(defaults.quantile));
       if (defaults.cutoff != null) setRddCutoff(String(defaults.cutoff));
       if (defaults.bandwidth != null) setRddBandwidth(String(defaults.bandwidth));
+      const source = defaults.cutoff_source === "scan" || defaults.cutoff_source === "user"
+        ? defaults.cutoff_source
+        : defaults.cutoff != null
+          ? "user"
+          : null;
+      setRddCutoffSource(source);
+      setRddCutoffRank(
+        source === "scan" && defaults.cutoff_rank != null && Number.isFinite(Number(defaults.cutoff_rank))
+          ? Number(defaults.cutoff_rank)
+          : null
+      );
+      setRddBandwidthRule(
+        defaults.bandwidth_rule != null ? String(defaults.bandwidth_rule) : source === "user" ? "user" : null
+      );
+      if (source === "scan" && defaults.scan_id) {
+        const params =
+          defaults.scan_parameters && typeof defaults.scan_parameters === "object"
+            ? (defaults.scan_parameters as Record<string, unknown>)
+            : {};
+        setRddScanMeta({
+          scan_id: String(defaults.scan_id),
+          scan_timestamp: defaults.scan_timestamp ? String(defaults.scan_timestamp) : "",
+          tested_cutoffs:
+            params.tested_cutoffs != null && Number.isFinite(Number(params.tested_cutoffs))
+              ? Number(params.tested_cutoffs)
+              : undefined,
+          alpha:
+            params.alpha != null && Number.isFinite(Number(params.alpha)) ? Number(params.alpha) : undefined,
+          min_side_n:
+            params.min_side_n != null && Number.isFinite(Number(params.min_side_n))
+              ? Number(params.min_side_n)
+              : undefined,
+          parameters: params
+        });
+      } else {
+        setRddScanMeta(null);
+      }
       setViewingVersionId(null);
       setActiveStep(2);
       setStatus(`已恢复冻结点 ${checkpointId} 的工作区（字典与变量默认值）。`);
@@ -1015,6 +1084,24 @@ export default function App() {
       );
       const candidates = result.candidates ?? [];
       setRddCandidates(candidates);
+      const stamp = new Date().toISOString();
+      setRddScanMeta({
+        scan_id: `rdd-scan-${stamp.replace(/[:.]/g, "-")}`,
+        scan_timestamp: stamp,
+        tested_cutoffs:
+          result.tested_cutoffs != null && Number.isFinite(Number(result.tested_cutoffs))
+            ? Number(result.tested_cutoffs)
+            : undefined,
+        alpha: result.alpha != null && Number.isFinite(Number(result.alpha)) ? Number(result.alpha) : 0.05,
+        min_side_n:
+          result.min_side_n != null && Number.isFinite(Number(result.min_side_n))
+            ? Number(result.min_side_n)
+            : 20,
+        parameters:
+          result.parameters && typeof result.parameters === "object"
+            ? (result.parameters as Record<string, unknown>)
+            : undefined
+      });
       if (candidates.length > 0) {
         setRddScanNotice(
           result.message ||
@@ -1028,6 +1115,30 @@ export default function App() {
     } finally {
       setBusy(null);
     }
+  }
+
+  function adoptRddCandidate(item: Record<string, unknown>, index: number) {
+    const running = String(item.running_column ?? item.running ?? "");
+    if (running) setRunningVariable(running);
+    if (item.cutoff != null) setRddCutoff(String(item.cutoff));
+    if (item.bandwidth != null) setRddBandwidth(String(item.bandwidth));
+    setRddCutoffSource("scan");
+    const rank =
+      item.rank != null && Number.isFinite(Number(item.rank)) ? Number(item.rank) : index + 1;
+    setRddCutoffRank(rank);
+    setRddBandwidthRule(item.bandwidth_rule != null ? String(item.bandwidth_rule) : "0.5×SD");
+    setStatus(`已采用扫描候选 #${rank}${running ? `（${running}）` : ""}。`);
+  }
+
+  function editRddCutoff(value: string) {
+    setRddCutoff(value);
+    setRddCutoffSource(value.trim() === "" ? null : "user");
+    setRddCutoffRank(null);
+  }
+
+  function editRddBandwidth(value: string) {
+    setRddBandwidth(value);
+    setRddBandwidthRule(value.trim() === "" ? null : "user");
   }
 
   async function runIvSkill() {
@@ -1200,6 +1311,10 @@ export default function App() {
     setQuantile("");
     setRddCutoff("");
     setRddBandwidth("");
+    setRddCutoffSource(null);
+    setRddCutoffRank(null);
+    setRddBandwidthRule(null);
+    setRddScanMeta(null);
     setSpatialLat("");
     setSpatialLon("");
     setSpatialEdgesJson("");
@@ -1215,6 +1330,10 @@ export default function App() {
     setDesignSkillMarkdown(null);
     setRddCandidates([]);
     setRddScanNotice(null);
+    setRddCutoffSource(null);
+    setRddCutoffRank(null);
+    setRddBandwidthRule(null);
+    setRddScanMeta(null);
     setAiSuggested({});
     setAutofillHints([]);
     setInference(null);
@@ -2038,10 +2157,10 @@ export default function App() {
           setQuantile(valueAsText(action.value));
           break;
         case "set_cutoff":
-          setRddCutoff(valueAsText(action.value));
+          editRddCutoff(valueAsText(action.value));
           break;
         case "set_bandwidth":
-          setRddBandwidth(valueAsText(action.value));
+          editRddBandwidth(valueAsText(action.value));
           break;
         case "match_cases":
           await refreshCaseMatch();
@@ -2520,9 +2639,13 @@ export default function App() {
                 quantile={quantile}
                 setQuantile={setQuantile}
                 rddCutoff={rddCutoff}
-                setRddCutoff={setRddCutoff}
+                setRddCutoff={editRddCutoff}
                 rddBandwidth={rddBandwidth}
-                setRddBandwidth={setRddBandwidth}
+                setRddBandwidth={editRddBandwidth}
+                rddCutoffSource={rddCutoffSource}
+                rddCutoffRank={rddCutoffRank}
+                rddBandwidthRule={rddBandwidthRule}
+                adoptRddCandidate={adoptRddCandidate}
                 aiSuggested={aiSuggested}
                 setAiSuggested={setAiSuggested}
                 autofillHints={autofillHints}

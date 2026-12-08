@@ -93,6 +93,10 @@ export type AnalysisStepsProps = {
   setRddCutoff: (value: string) => void;
   rddBandwidth: string;
   setRddBandwidth: (value: string) => void;
+  rddCutoffSource: "scan" | "user" | null;
+  rddCutoffRank: number | null;
+  rddBandwidthRule: string | null;
+  adoptRddCandidate: (item: Record<string, unknown>, index: number) => void;
   aiSuggested: Record<string, boolean>;
   setAiSuggested: (fn: (current: Record<string, boolean>) => Record<string, boolean>) => void;
   autofillHints: string[];
@@ -226,6 +230,10 @@ function AnalysisStepPanelsInner(props: AnalysisStepsProps) {
     setRddCutoff,
     rddBandwidth,
     setRddBandwidth,
+    rddCutoffSource,
+    rddCutoffRank,
+    rddBandwidthRule,
+    adoptRddCandidate,
     aiSuggested,
     setAiSuggested,
     autofillHints,
@@ -413,6 +421,10 @@ function AnalysisStepPanelsInner(props: AnalysisStepsProps) {
           setRddCutoff={setRddCutoff}
           rddBandwidth={rddBandwidth}
           setRddBandwidth={setRddBandwidth}
+          rddCutoffSource={rddCutoffSource}
+          rddCutoffRank={rddCutoffRank}
+          rddBandwidthRule={rddBandwidthRule}
+          adoptRddCandidate={adoptRddCandidate}
           runningVariable={runningVariable}
           setRunningVariable={setRunningVariable}
           caseMatch={caseMatch}
@@ -833,6 +845,10 @@ export type Step3ModelPathPanelProps = Pick<
   | "setRddCutoff"
   | "rddBandwidth"
   | "setRddBandwidth"
+  | "rddCutoffSource"
+  | "rddCutoffRank"
+  | "rddBandwidthRule"
+  | "adoptRddCandidate"
   | "runningVariable"
   | "setRunningVariable"
   | "caseMatch"
@@ -919,6 +935,10 @@ export function Step3ModelPathPanel(props: Step3ModelPathPanelProps) {
     setRddCutoff,
     rddBandwidth,
     setRddBandwidth,
+    rddCutoffSource,
+    rddCutoffRank,
+    rddBandwidthRule,
+    adoptRddCandidate,
     runningVariable,
     setRunningVariable,
     caseMatch,
@@ -1043,6 +1063,13 @@ export function Step3ModelPathPanel(props: Step3ModelPathPanelProps) {
                 <Input label="cutoff" value={rddCutoff} onChange={setRddCutoff} />
                 <Input label="bandwidth" value={rddBandwidth} onChange={setRddBandwidth} />
               </div>
+              {rddCutoffSource ? (
+                <p className="note">
+                  当前 cutoff 来源：{rddCutoffSource === "scan" ? "扫描采用" : "手动填写"}
+                  {rddCutoffSource === "scan" && rddCutoffRank != null ? `（候选 #${rddCutoffRank}）` : ""}
+                  {rddBandwidthRule ? `；带宽规则 ${rddBandwidthRule}` : ""}
+                </p>
+              ) : null}
               <button type="button" className="secondary" onClick={() => void scanRdd()} disabled={isWorking}>
                 扫描候选断点
               </button>
@@ -1057,11 +1084,7 @@ export function Step3ModelPathPanel(props: Step3ModelPathPanelProps) {
                         <button
                           type="button"
                           className="secondary"
-                          onClick={() => {
-                            if (running) setRunningVariable(running);
-                            if (item.cutoff != null) setRddCutoff(String(item.cutoff));
-                            if (item.bandwidth != null) setRddBandwidth(String(item.bandwidth));
-                          }}
+                          onClick={() => adoptRddCandidate(item, index)}
                         >
                           采用
                         </button>

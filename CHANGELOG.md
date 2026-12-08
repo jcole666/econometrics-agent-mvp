@@ -9,6 +9,9 @@
 - `model-guide.md` 对齐实现：RDD 不再是「三角核 + 可加二次项」，DID / IV / 面板 FE 的参数名与代码一致（去掉并不存在的 `did_fixed_effects`、`cluster_column`、`endogenous_variable`、`fuzzy_treatment`），模糊 RDD 标为真实执行。
 - RDD 报告模板不再写「未发现操纵证据」，改为按二项近似的密度提示表述。
 - 使用说明的开头改成 Release 里的实际文件名。
+- `docs/expert-round-2026-12/04-rdd-candidates` 规格对齐 v0.10.5 扫描（HC1、Bonferroni、采用后写入）。
+- 冻结点 `model_defaults` 增加 RDD 快照：`cutoff_source`、`cutoff_rank`、`bandwidth_rule`、`scan_id`、`scan_timestamp`、`scan_parameters`。
+- 解读校验禁止「识别出断点 / 已通过操纵检验 / 最优断点」等断点断言。
 
 ## 0.10.5 — RDD 候选扫描加严
 
