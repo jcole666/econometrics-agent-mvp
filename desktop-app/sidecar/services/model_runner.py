@@ -434,6 +434,10 @@ def _run_did(
     return _extract_results(fitted, model_type="DID"), warnings
 
 
+def _bandwidth_rule(bandwidth: float | None) -> str:
+    return "用户指定" if bandwidth is not None else "默认 0.5×SD"
+
+
 def _run_rdd(
     df: pd.DataFrame,
     y_name: str,
@@ -462,7 +466,8 @@ def _run_rdd(
     if work.empty:
         raise ValueError("RDD 没有可用的数值样本。")
 
-    h = float(bandwidth) if bandwidth is not None else float(work["_running"].std(ddof=1) or 0.0)
+    # 默认 0.5×SD(X)：取全样本标准差等于没做局部估计（见 model-guide §6.8）
+    h = float(bandwidth) if bandwidth is not None else float(0.5 * work["_running"].std(ddof=1) or 0.0)
     if not math.isfinite(h) or h <= 0:
         raise ValueError("RDD 带宽必须为正数。")
 
@@ -480,7 +485,8 @@ def _run_rdd(
     n_right = int((sample["running_centered"] >= 0).sum())
     dens_p = rigorous.density_discontinuity_pvalue(sample["_running"].to_numpy(dtype=float), cut, h)
     warnings = [
-        f"锐断点局部线性：cutoff={cut:g}，带宽={h:g}，带宽内 n_left={n_left}，n_right={n_right}。",
+        f"锐断点局部线性：cutoff={cut:g}，带宽={h:g}（{_bandwidth_rule(bandwidth)}），"
+        f"带宽内 n_left={n_left}，n_right={n_right}。",
         "关注系数 above（断点处跳跃）；建议再做多组带宽敏感性分析。",
     ]
     if dens_p is not None:

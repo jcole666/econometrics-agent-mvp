@@ -58,9 +58,9 @@
 | 2 | Logit | 横截面（面板可 pooled + 聚类） | 0-1 | ● | 二元选择，报告平均边际效应 |
 | 3 | Probit | 横截面（面板可 pooled + 聚类） | 0-1 | ○ | 二元选择，正态潜变量假设 |
 | 4 | 面板固定效应 | 面板 | 连续 | ● | 吸收个体时不变异质性 |
-| 5 | DID 双重差分 | 面板 / 重复截面 | 连续 | ◐ | 政策冲击 + 处理/对照 |
-| 6 | RDD 断点回归 | 横截面 / 面板 | 连续或二值 | ◐ | 精确阈值附近的局部效应 |
-| 7 | IV-2SLS 工具变量 | 横截面 / 面板 | 连续 | ◐ | 有可信工具时的内生处理 |
+| 5 | DID 双重差分 | 面板 / 重复截面 | 连续 | ● | 政策冲击 + 处理/对照 |
+| 6 | RDD 断点回归 | 横截面 / 面板 | 连续或二值 | ● | 精确阈值附近的局部效应 |
+| 7 | IV-2SLS 工具变量 | 横截面 / 面板 | 连续 | ● | 有可信工具时的内生处理 |
 | 8 | DoubleML | 横截面 | 连续 / 二值 | ○ | 高维控制下的处理效应 |
 | 9 | 空间计量 | 横截面 + 权重 | 连续 | ○ | 空间依赖与溢出 |
 
@@ -348,8 +348,8 @@ $\alpha_i$ 为个体固定效应，$\lambda_t$ 为时间固定效应。软件内
 
 状态：● 真实执行。
 接口标识：`Panel Fixed Effects`。
-参数：`dependent_variable`、`independent_variables`、`entity_column`、`time_column`、`cluster_column`（默认 `entity_column`）。
-实现：`_run_panel_fixed_effects()`，`linearmodels.PanelOLS(entity_effects=True, time_effects=True, drop_absorbed=True)`，`cov_type="clustered", cluster_entity=True`。
+参数：`dependent_variable`、`independent_variables`、`entity_column`、`time_column`。
+实现：`_run_panel_fixed_effects()`，`linearmodels.PanelOLS(entity_effects=True, time_effects=True, drop_absorbed=True)`，`cov_type="clustered", cluster_entity=True`，按个体聚类，不单独提供 `cluster_column`。
 校验：至少 2 个个体、2 个时期、4 行完整数据。
 
 ### 4.10 与相邻模型的区别
@@ -431,11 +431,11 @@ v0.10 只支持**单一政策年份**的 DID。若各单位处理时点不同（
 
 ### 5.9 软件能力与实现位置
 
-状态：◐ 本轮升级（v0.9.0 仅模板）。
+状态：● 真实执行。
 接口标识：`DID`。
-参数：`dependent_variable`、`independent_variables`、`treatment_column`、`time_column`、`policy_period`、`entity_column`、`cluster_column`、`did_fixed_effects`（`none/entity/time/two_way`，默认 `none`）。
-实现：`_run_did()`，按 `Post = 1{year ≥ policy_period}`、`DID = Treat × Post` 构造交互项。默认 2×2：`smf.ols(Y ~ Treat + Post + DID + controls)`，有个体列时按个体聚类，否则 HC1；若用户勾选“加入固定效应”且提供个体/时间列，则用 `PanelOLS(entity_effects=True, time_effects=True)` 或等价的个体+时间虚拟变量 OLS。结果页与报告须显示实际设定。K1 的 6.0 只在 DGP 与设定匹配时成立：2×2 对应无个体异质性的 DGP；若 DGP 含个体异质性，2×2 会偏低（v0.9 模板 4.83），应改用固定效应变体或调整 K1 目标。
-回退：若政策年份缺失，则不执行并提示补全，不猜默认值；若检测到多个政策年份（交错处置），报错并提示改用 CS/SA 模板。
+参数：`dependent_variable`、`independent_variables`、`treatment_column`、`time_column`、`policy_period`、`entity_column`。
+实现：`_run_did()`，按 `Post = 1{year ≥ policy_period}`、`DID = Treat × Post` 构造交互项，跑 `OLS(Y ~ Treat + Post + DID + controls)`；有个体列时按个体聚类，否则 HC1。不提供「加入固定效应」开关，需要个体+时间固定效应时请用面板 FE 或事件研究。结果页与报告须显示实际设定。K1 的 6.0 只在 DGP 与设定匹配时成立：2×2 对应无个体异质性的 DGP；若 DGP 含个体异质性，2×2 会偏低（v0.9 模板 4.83）。
+回退：政策年份缺失时直接报错提示补全，不猜默认值。软件只按单一 `policy_period` 估计，若各单位处理时点不同，请改用交错 DID。
 
 ### 5.10 与相邻模型的区别
 
@@ -459,9 +459,9 @@ RDD 利用一个精确阈值两侧的局部跳跃识别因果效应，是准实�
 
 $$Y_i=\alpha+\tau D_i+f(X_i-c)+\varepsilon_i,\qquad D_i=\mathbb{1}\{X_i\ge c\}$$
 
-$\tau$ 为断点处的局部平均处理效应，$f(\cdot)$ 为局部线性或局部二次多项式，$c$ 为断点，$h$ 为带宽。软件按 $|X_i-c|\le h$ 筛样本，两侧分别估计，三角核加权。
+$\tau$ 为断点处的局部平均处理效应，$f(\cdot)$ 为局部线性多项式，$c$ 为断点，$h$ 为带宽。软件按 $|X_i-c|\le h$ 筛样本，两侧分别估计，不做核加权，也不做偏差校正。
 
-模糊 RDD（处理概率跳跃非 0→1）用两阶段比值识别：$\tau_{Fuzzy}=\dfrac{\lim_{x\downarrow c}E[Y]-\lim_{x\uparrow c}E[Y]}{\lim_{x\downarrow c}E[D]-\lim_{x\uparrow c}E[D]}$。v0.10 **只真实执行精确 RDD**；模糊 RDD 仅提供代码模板（◇），需要用户提供 `fuzzy_treatment`（处理变量 D）并在软件外运行。
+模糊 RDD（处理概率跳跃非 0→1）用两阶段比值识别：$\tau_{Fuzzy}=\dfrac{\lim_{x\downarrow c}E[Y]-\lim_{x\uparrow c}E[Y]}{\lim_{x\downarrow c}E[D]-\lim_{x\uparrow c}E[D]}$。本版两种都真实估计：锐断点用 `running_variable` + `cutoff`，模糊 RDD 再把 0/1 实际处理列填进「处理列」。
 
 ### 6.4 前提条件与检验清单
 
@@ -486,18 +486,18 @@ $\tau$ 为断点处的局部平均处理效应，$f(\cdot)$ 为局部线性或�
 | 执行变量 X | 连续；断点两侧均有观测 |
 | 断点 c | 由外部规则确定，单一数值 |
 | 带宽 h | 显式设定；默认值必须展示、可改、写入运行快照 |
-| 处理变量 D（仅模糊 RDD） | 0/1；接口字段 `fuzzy_treatment`；v0.10 仅模板 |
+| 处理变量 D（仅模糊 RDD） | 0/1；填在「处理列」，与锐断点共用同一条跑模型入口 |
 | 控制变量 | 只能放前定变量，不得放政策后变量 |
 
 ### 6.6 结果怎么看
 
-看断点处的跳跃 $\tau$：在阈值另一侧，结果平均高出/低多少。必须同时报告：带宽、两侧有效样本量、多项式阶数、核函数、以及带宽敏感性。
+看断点处的跳跃 $\tau$：在阈值另一侧，结果平均高出/低多少。必须同时报告：带宽、两侧有效样本量、局部多项式阶数、以及带宽敏感性。本软件只用局部线性、不做核加权与偏差校正，报告里不必编造核函数。
 
 RDD 的结论只在 $c\pm h$ 内成立，**不能写成"该政策对全体样本的平均效应"**。
 
 ### 6.7 报告里怎么写
 
-> 本文利用〔规则〕形成的〔阈值〕断点，采用局部线性断点回归估计。〔因变量〕在断点处的跳跃为 τ（稳健标准误 s，p=⋯），带宽 h=⋯（两侧样本量分别为 n₋ 与 n₊）。图 X 报告了断点两侧的拟合曲线与分箱均值；附录表报告了 0.5h 至 1.5h 的带宽敏感性结果，结论保持稳定。密度检验 p=⋯，未发现执行变量被操纵的证据。
+> 本文利用〔规则〕形成的〔阈值〕断点，采用局部线性断点回归估计。〔因变量〕在断点处的跳跃为 τ（稳健标准误 s，p=⋯），带宽 h=⋯（两侧样本量分别为 n₋ 与 n₊）。图 X 报告了断点两侧的拟合曲线与分箱均值；附录表报告了 0.5h 至 1.5h 的带宽敏感性结果。断点附近密度对称性提示 p=⋯（二项近似，非完整 McCrary 检验），执行变量是否可被操纵仍须结合制度规则判断。
 
 ### 6.8 常见误用
 
@@ -509,11 +509,11 @@ RDD 的结论只在 $c\pm h$ 内成立，**不能写成"该政策对全体样本
 
 ### 6.9 软件能力与实现位置
 
-状态：◐ 本轮升级（v0.9.0 仅模板）。
+状态：● 真实执行。
 接口标识：`RDD`。
-参数：`dependent_variable`、`independent_variables`、`running_variable`、`cutoff`、`bandwidth`、`fuzzy_treatment`（仅模板）。
-实现：`_run_rdd()`，局部线性（可加二次项）、三角核、两侧分别估计、稳健标准误；默认带宽 `0.5×SD(X)`，断点缺失时不执行。断点候选扫描由 `rdd_scan.py` 提供：局部线性加 HC1，按候选数做 Bonferroni 校正；没有通过校正则返回「未发现」。界面只列出候选，点「采用」后才写入 cutoff。模糊 RDD 仅模板（◇），不进入真实执行。
-回退：底层带宽选择不可用时，使用 `0.5×SD(X)` 的规则带宽并在界面显示实际取值；不得回退到 1×SD。
+参数：`dependent_variable`、`independent_variables`、`running_variable`、`cutoff`、`bandwidth`。
+实现：`_run_rdd()`，带宽内 OLS 估计 `Y ~ above + rc + above×rc`，HC1 稳健标准误；默认带宽 `0.5×SD(X)`，结果 warnings 里写明带宽和它是默认值还是用户指定。断点候选扫描由 `rdd_scan.py` 提供：局部线性加 HC1，按候选数做 Bonferroni 校正；没有通过校正则返回「未发现」。界面只列出候选，点「采用」后才写入 cutoff。
+回退：断点缺失时按 0 估计并在 warnings 里说明；带宽缺失时用 `0.5×SD(X)`，不倒退回 1×SD。
 
 ### 6.10 与相邻模型的区别
 
@@ -584,11 +584,11 @@ $\beta_1$ 是 LATE：只对"因工具而改变处理状态"的那部分个体成
 
 ### 7.9 软件能力与实现位置
 
-状态：◐ 本轮升级（v0.9.0 仅模板）。
+状态：● 真实执行。
 接口标识：`IV-2SLS`。
-参数：`dependent_variable`、`independent_variables`、`endogenous_variable`、`instrument_variable`、`cluster_column`（面板时）。
-实现：`_run_iv()`，`linearmodels.iv.IV2SLS`，`cov_type="robust"`；面板数据须先吸收个体/时间固定效应并按个体聚类（或在模板中改用 `PanelOLS` + IV），不能直接跑 pooled 2SLS；输出第一阶段系数与 F、过度识别检验（工具数>内生数时）。
-回退：无工具变量时不执行并提示补全；面板数据未指定聚类变量时提示补全，不静默用 HC1。
+参数：`dependent_variable`、`independent_variables`（作控制）、`treatment_column`（内生解释变量）、`instrument_variable`。
+实现：`_run_iv2sls()`，`linearmodels.iv.IV2SLS`，`cov_type="robust"`；warnings 里给出第一阶段 F 与弱工具提示。面板数据同样按 pooled 2SLS 估计，需要吸收个体/时间固定效应时请自行处理或在软件外复核。
+回退：缺内生列或工具变量时直接报错提示补全。
 
 ### 7.10 与相邻模型的区别
 
