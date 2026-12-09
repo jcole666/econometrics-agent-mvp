@@ -13,11 +13,14 @@ describe("workflowNavigation", () => {
       "读取数据"
     );
     expect(primaryActionForStep(2, { profile: true, question: true, variables: true, success: false, report: false })).toEqual({
-      label: "确认研究设定",
+      label: "确认设定",
       disabled: false
     });
     expect(primaryActionForStep(3, { profile: true, question: true, variables: false, success: false, report: false }).disabled).toBe(
       true
+    );
+    expect(primaryActionForStep(3, { profile: true, question: true, variables: true, success: false, report: false }).label).toBe(
+      "运行模型"
     );
     expect(primaryActionForStep(4, { profile: true, question: true, variables: true, success: true, report: true }).label).toBe(
       "打开分析报告"

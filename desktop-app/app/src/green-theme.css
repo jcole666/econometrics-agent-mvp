@@ -1,13 +1,17 @@
+/* 工作台强调色：深墨字 + 琥珀当前步，避免绿底绿字看不清。 */
 :root {
-  --moss: #40815c;
-  --moss-dark: #2f5f44;
-  --moss-soft: #e9f4ed;
-  --ink: #35483c;
-  --muted: #7d8f82;
-  --line: #dce7df;
-  --line-strong: #cbdfd1;
+  --moss: #1f2a37;
+  --moss-dark: #111827;
+  --moss-soft: #eef2f7;
+  --ink: #111827;
+  --muted: #5b6573;
+  --line: #d7dde6;
+  --line-strong: #b8c0cc;
   --surface: #ffffff;
-  --bg: #f3f6f4;
+  --surface-2: #f5f7fa;
+  --bg: #eef1f5;
+  --accent: #c9852d;
+  --accent-soft: #fff6e8;
   --danger: #b42318;
   --warn: #b54708;
 }
@@ -18,30 +22,21 @@ body {
 }
 
 .shell {
-  background: linear-gradient(180deg, #f7faf8 0%, var(--bg) 180px);
+  background: linear-gradient(180deg, #f8fafc 0%, var(--bg) 160px);
 }
 
 .topbar {
   border-bottom-color: var(--line);
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.96);
 }
 
-.flow-step-active {
-  border-color: var(--moss);
-  box-shadow: inset 0 0 0 1px rgba(64, 129, 92, 0.25);
-  background: var(--moss-soft);
-}
-
-.flow-step-done .flow-step-index {
+/* 主操作按钮：不要波及流程步骤条 .flow-step */
+button:not(.secondary):not(.icon-button):not(.topbar-tool-button):not(.file-button):not(.flow-step) {
   background: var(--moss);
   color: #fff;
 }
 
-button:not(.secondary):not(.icon-button):not(.topbar-tool-button):not(.file-button) {
-  background: var(--moss);
-}
-
-button:not(.secondary):not(.icon-button):not(.topbar-tool-button):not(.file-button):hover {
+button:not(.secondary):not(.icon-button):not(.topbar-tool-button):not(.file-button):not(.flow-step):hover {
   background: var(--moss-dark);
 }
 
@@ -49,14 +44,14 @@ button:not(.secondary):not(.icon-button):not(.topbar-tool-button):not(.file-butt
 .dynamic-panel,
 .card {
   border-color: var(--line);
-  box-shadow: 0 1px 0 rgba(32, 54, 40, 0.04);
+  box-shadow: 0 1px 0 rgba(17, 24, 39, 0.04);
 }
 
 input:focus,
 textarea:focus,
 select:focus {
-  outline-color: var(--moss);
-  border-color: #9bbdaa;
+  outline-color: var(--accent);
+  border-color: #d6b37a;
 }
 
 .status-text,
@@ -66,5 +61,59 @@ select:focus {
 }
 
 .health-online {
-  background: var(--moss);
+  background: #1f7a4c;
+}
+
+.flow-step {
+  background: #fff !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--line) !important;
+  min-height: 58px !important;
+  padding: 8px 10px !important;
+}
+
+.flow-step:hover:not(:disabled) {
+  background: var(--surface-2) !important;
+  border-color: var(--line-strong) !important;
+  color: var(--ink) !important;
+}
+
+.flow-step-index {
+  background: #fff !important;
+  border-color: var(--line) !important;
+  color: var(--muted) !important;
+}
+
+.flow-step-title strong,
+.flow-step-copy {
+  color: var(--ink) !important;
+}
+
+.flow-step-copy > span:last-child {
+  color: var(--muted) !important;
+  -webkit-line-clamp: 1 !important;
+  font-size: 11px;
+}
+
+.flow-step-done {
+  background: #f3f5f8 !important;
+  border-color: #c9d1dc !important;
+}
+
+.flow-step-done .flow-step-index {
+  background: var(--moss) !important;
+  border-color: var(--moss) !important;
+  color: #fff !important;
+}
+
+.flow-step-active {
+  background: var(--accent-soft) !important;
+  border-color: #e0b56a !important;
+  box-shadow: inset 0 0 0 1px rgba(201, 133, 45, 0.25);
+}
+
+.flow-step-active .flow-step-index {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: #fff !important;
 }

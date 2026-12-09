@@ -1,6 +1,13 @@
 import type { DataProfile, ModelRecommendation, RunModelResponse } from "../types";
 import { variablesReady, runSucceeded } from "../workflowNavigation";
 
+const STEPS = [
+  { id: 1, title: "导入数据", hint: "文件 / 示例 / 演示" },
+  { id: 2, title: "研究设定", hint: "问题与 Y / X" },
+  { id: 3, title: "选模型", hint: "核对后运行" },
+  { id: 4, title: "看结果", hint: "系数与报告" }
+] as const;
+
 export function AnalysisFlow({
   activeStep,
   profile,
@@ -35,19 +42,21 @@ export function AnalysisFlow({
     report: false
   };
 
+  const doneByStep: Record<number, boolean> = {
+    1: Boolean(profile || file),
+    2: flags.variables && flags.question,
+    3: Boolean(recommendation) || flags.success,
+    4: flags.success
+  };
+
   const stepHint =
     activeStep === 1
-      ? "下一步：明确研究问题"
+      ? "下一步：研究设定"
       : activeStep === 2
-        ? "下一步：确认分析方案"
+        ? "下一步：选模型"
         : activeStep === 3
-          ? "下一步：阅读研究结果"
+          ? "下一步：看结果"
           : "分析完成";
-
-  function go(step: number) {
-    if (isWorking) return;
-    onShowStep(step);
-  }
 
   return (
     <div className="flow-overview workflow-chrome">
@@ -56,62 +65,29 @@ export function AnalysisFlow({
         <span className="note">{stepHint}</span>
       </div>
       <div className="flow-step-grid">
-        <button
-          className={`flow-step ${activeStep === 1 ? "flow-step-active" : ""} ${profile || file ? "flow-step-done" : ""}`}
-          type="button"
-          disabled={isWorking}
-          onClick={() => go(1)}
-        >
-          <span className="flow-step-index">1</span>
-          <div className="flow-step-copy">
-            <span className="flow-step-title">
-              <strong>导入数据</strong>
-            </span>
-            <span>选择文件、示例或离线演示</span>
-          </div>
-        </button>
-        <button
-          className={`flow-step ${activeStep === 2 ? "flow-step-active" : ""} ${flags.variables ? "flow-step-done" : ""}`}
-          type="button"
-          disabled={isWorking}
-          onClick={() => go(2)}
-        >
-          <span className="flow-step-index">2</span>
-          <div className="flow-step-copy">
-            <span className="flow-step-title">
-              <strong>明确研究问题</strong>
-            </span>
-            <span>核对问题、字段与 Y / X</span>
-          </div>
-        </button>
-        <button
-          className={`flow-step ${activeStep === 3 ? "flow-step-active" : ""} ${recommendation ? "flow-step-done" : ""}`}
-          type="button"
-          disabled={isWorking}
-          onClick={() => go(3)}
-        >
-          <span className="flow-step-index">3</span>
-          <div className="flow-step-copy">
-            <span className="flow-step-title">
-              <strong>确认分析方案</strong>
-            </span>
-            <span>检查模型、参数与边界</span>
-          </div>
-        </button>
-        <button
-          className={`flow-step ${activeStep === 4 ? "flow-step-active" : ""} ${flags.success ? "flow-step-done" : ""}`}
-          type="button"
-          disabled={isWorking}
-          onClick={() => go(4)}
-        >
-          <span className="flow-step-index">4</span>
-          <div className="flow-step-copy">
-            <span className="flow-step-title">
-              <strong>阅读研究结果</strong>
-            </span>
-            <span>查看系数、解读与报告</span>
-          </div>
-        </button>
+        {STEPS.map((step) => {
+          const active = activeStep === step.id;
+          const done = !active && doneByStep[step.id];
+          return (
+            <button
+              key={step.id}
+              className={`flow-step${active ? " flow-step-active" : ""}${done ? " flow-step-done" : ""}`}
+              type="button"
+              disabled={isWorking}
+              onClick={() => {
+                if (!isWorking) onShowStep(step.id);
+              }}
+            >
+              <span className="flow-step-index">{step.id}</span>
+              <div className="flow-step-copy">
+                <span className="flow-step-title">
+                  <strong>{step.title}</strong>
+                </span>
+                <span>{step.hint}</span>
+              </div>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

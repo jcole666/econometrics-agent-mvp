@@ -2,7 +2,7 @@
 
 本地桌面工具，用来做计量建模与结果整理。双击即可用。
 
-**当前版本：v0.10.7**  
+**当前版本：v0.10.8**  
 功能一览：[`docs/capability-matrix.md`](docs/capability-matrix.md)  
 规划备忘：[`desktop-app/docs/roadmap.md`](desktop-app/docs/roadmap.md)
 
@@ -20,7 +20,7 @@ Windows：[Releases 最新版](https://github.com/jcole666/econometrics-agent-mv
 Get-FileHash .\<exe> -Algorithm SHA256
 ```
 
-## v0.10.7 里有什么
+## v0.10.8 里有什么
 
 - 四步主路径：导入 → 研究问题 → 方案运行 → 读结果；底部主按钮；首次欢迎可先体验
 - 离线演示（合成数据 + 固定模拟结果，明确非实证）；示例只预填不自动建模
@@ -146,3 +146,4 @@ API Key 只放本机。查找顺序（先命中先生效）：
 ## 许可
 
 MIT，见 [LICENSE](LICENSE)。
+

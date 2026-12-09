@@ -1,4 +1,4 @@
-# 小计使用说明（v0.10.7）
+# 小计使用说明（v0.10.8）
 
 功能范围以 [`capability-matrix.md`](capability-matrix.md) 为准。
 
@@ -90,3 +90,4 @@
 - [`../CHANGELOG.md`](../CHANGELOG.md) — 版本变更
 - [`model-check-framework.md`](model-check-framework.md) — 检验与路由参考
 - 对拍数据：`desktop-app/sidecar/tests/fixtures/docs_models/`
+

@@ -9,9 +9,10 @@
 
 ## Product docs (keep in sync)
 
-- **Capability truth**: `docs/capability-matrix.md` (currently **v0.10.7**)
+- **Capability truth**: `docs/capability-matrix.md` (currently **v0.10.8**)
 - **Changelog**: `CHANGELOG.md`
 - **User guide**: `docs/user-guide.md`
 - **Architecture**: `docs/architecture.md`
 - **Roadmap (non-authoritative)**: `desktop-app/docs/roadmap.md`
 - When shipping features, update matrix + CHANGELOG + user-guide/architecture as needed; do not treat roadmap or `docs/expert-round-2026-12/` as “not implemented” status after v0.10.x.
+

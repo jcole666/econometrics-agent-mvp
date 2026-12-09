@@ -58,9 +58,9 @@
   align-items: center;
   flex-wrap: wrap;
   padding: 10px 18px;
-  background: #eef6f0;
-  border-bottom: 1px solid #cbdfd1;
-  color: #4b7359;
+  background: #fff6e8;
+  border-bottom: 1px solid #e7d0a4;
+  color: #6b4e1e;
   font-size: 12px;
   line-height: 1.7;
 }
@@ -79,15 +79,15 @@
   max-height: calc(100dvh - 40px);
   overflow: auto;
   padding: 32px;
-  border: 1px solid #dce7df;
+  border: 1px solid #d7dde6;
   border-radius: 8px;
   background: #fff;
-  color: #35483c;
-  box-shadow: 0 18px 65px #213e2b25;
+  color: #111827;
+  box-shadow: 0 18px 65px rgba(17, 24, 39, 0.16);
 }
 
 .first-launch-dialog::backdrop {
-  background: #243a2e55;
+  background: rgba(17, 24, 39, 0.42);
 }
 
 .first-launch-mark {
@@ -96,26 +96,26 @@
   display: grid;
   place-items: center;
   border-radius: 7px;
-  background: #e9f4ed;
-  color: #40815c;
+  background: #eef2f7;
+  color: #1f2a37;
   margin-bottom: 21px;
 }
 
 .first-launch-eyebrow {
   font-size: 11px;
-  color: #8aa092;
+  color: #5b6573;
   margin: 0 0 8px;
 }
 
 .first-launch-dialog h2 {
   font-size: 24px;
-  font-weight: 500;
+  font-weight: 600;
   margin: 0 0 16px;
 }
 
 .first-launch-dialog #first-launch-description {
   font-size: 13px;
-  color: #7d8f82;
+  color: #5b6573;
   line-height: 1.9;
   margin: 0 0 26px;
 }
@@ -144,58 +144,105 @@
 
 .import-data-panel {
   background: #fff;
-  padding: 32px;
+  padding: 24px;
   text-align: center;
-  border: 1px solid var(--line, #dce7df);
-  border-radius: 6px;
+  border: 1px solid var(--line, #d7dde6);
+  border-radius: 8px;
   margin-top: 12px;
 }
 
-.import-heading span {
-  font-size: 11px;
-  color: #8a9e91;
-}
-
 .import-heading h2 {
-  font-size: 23px;
-  font-weight: 500;
-  margin: 12px 0;
+  font-size: 22px;
+  font-weight: 600;
+  margin: 0 0 8px;
+  color: var(--ink, #111827);
 }
 
 .import-heading p {
-  color: #7e8d83;
+  color: var(--muted, #5b6573);
   font-size: 13px;
   margin: 0 auto;
-  max-width: 42rem;
+  max-width: 36rem;
+  line-height: 1.6;
 }
 
 .import-file-icon {
-  width: 80px;
-  height: 90px;
+  width: 72px;
+  height: 80px;
   display: grid;
   place-items: center;
-  background: #f0f7f2;
-  border-radius: 7px;
-  margin: 30px auto 22px;
-  color: #67967b;
+  background: #eef2f7;
+  border-radius: 8px;
+  margin: 22px auto 18px;
+  color: #334155;
 }
 
 .import-actions {
   display: flex;
-  gap: 14px;
+  gap: 10px;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
 }
 
 .import-actions .file-button,
-.import-actions button {
-  min-height: 42px;
+.import-actions > button,
+.demo-menu > button {
+  min-height: 40px;
   margin: 0;
-  padding: 10px 18px;
+  padding: 8px 14px;
   display: inline-flex;
   gap: 8px;
   align-items: center;
+}
+
+.demo-menu {
+  position: relative;
+}
+
+.demo-menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: min(320px, 78vw);
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--line, #d7dde6);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(17, 24, 39, 0.12);
+  text-align: left;
+}
+
+.demo-menu-list button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink, #111827);
+  text-align: left;
+}
+
+.demo-menu-list button:hover {
+  background: #f3f5f8;
+}
+
+.demo-menu-list strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.demo-menu-list span {
+  font-size: 12px;
+  color: var(--muted, #5b6573);
+  line-height: 1.45;
 }
 
 .import-selected {
@@ -203,13 +250,13 @@
   gap: 13px;
   align-items: center;
   max-width: 540px;
-  margin: 25px auto 0;
+  margin: 20px auto 0;
   text-align: left;
-  padding: 18px;
-  background: #f5f9f6;
-  border: 1px solid #e1ece4;
-  border-radius: 5px;
-  color: #649071;
+  padding: 14px 16px;
+  background: #f5f7fa;
+  border: 1px solid var(--line, #d7dde6);
+  border-radius: 8px;
+  color: #334155;
 }
 
 .import-selected > div {
@@ -218,15 +265,15 @@
 }
 
 .import-selected strong {
-  color: #496653;
+  color: var(--ink, #111827);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .import-selected p {
   font-size: 12px;
-  color: #829588;
+  color: var(--muted, #5b6573);
   margin-bottom: 0;
 }
 
