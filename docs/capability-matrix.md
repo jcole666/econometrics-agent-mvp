@@ -1,6 +1,6 @@
 # 能力矩阵
 
-当前版本（v0.10.7）实际可用的功能一览。规划想法另见 [`desktop-app/docs/roadmap.md`](../desktop-app/docs/roadmap.md)。
+当前版本（v0.10.8）实际可用的功能一览。规划想法另见 [`desktop-app/docs/roadmap.md`](../desktop-app/docs/roadmap.md)。
 
 更新日期：2026-12-08
 
@@ -64,3 +64,4 @@
 ## 四、维护
 
 新增或升级模型时，同步改 `model_runner` / `estimators_rigorous`、指南与测试，并更新本表与 `CHANGELOG.md`。
+

@@ -193,7 +193,8 @@ import {
   buildOfflineDemoReport,
   buildOfflineDemoRun,
   createOfflineDemoFile,
-  offlineDemoSupportedModel
+  offlineDemoSupportedModel,
+  type OfflineDemoId
 } from "./offlineDemo";
 import {
   canEnterStep,
@@ -334,6 +335,7 @@ export default function App() {
     }
   });
   const [offlineDemoActive, setOfflineDemoActive] = useState(false);
+  const [offlineDemoId, setOfflineDemoId] = useState<OfflineDemoId>("city-panel");
   const [stepTipDismissed, setStepTipDismissed] = useState(false);
   const [settingsSnapshot, setSettingsSnapshot] = useState<string | null>(null);
   const [viewingHistoryResult, setViewingHistoryResult] = useState(false);
@@ -549,14 +551,15 @@ export default function App() {
     return Boolean(settingsSnapshot && settingsSnapshot !== currentSettingsKey() && runResult);
   }
 
-  function enterOfflineDemo() {
-    const demoFile = createOfflineDemoFile();
-    const demoProfile = buildOfflineDemoProfile();
-    const scenario = applyOfflineDemoScenario();
+  function enterOfflineDemo(id: OfflineDemoId = "city-panel") {
+    const demoFile = createOfflineDemoFile(id);
+    const demoProfile = buildOfflineDemoProfile(id);
+    const scenario = applyOfflineDemoScenario(id);
     fileRef.current = demoFile;
     setFile(demoFile);
     setProfile(demoProfile);
     setOfflineDemoActive(true);
+    setOfflineDemoId(id);
     setViewingHistoryResult(false);
     setQuestion(scenario.question);
     setColumnsInput(scenario.columnsInput);
@@ -564,8 +567,9 @@ export default function App() {
     setIndependentVariables(scenario.independentVariables);
     setEntityColumn(scenario.entityColumn);
     setTimeColumn(scenario.timeColumn);
+    setRunningVariable(scenario.runningVariable);
     setModelType(scenario.modelType);
-    setDictionary(buildOfflineDemoDictionary());
+    setDictionary(buildOfflineDemoDictionary(id));
     setRecommendation(null);
     setRunResult(null);
     setRunNotice(null);
@@ -574,11 +578,12 @@ export default function App() {
     setSettingsSnapshot(null);
     setActiveStep(1);
     setShowReportPage(false);
-    setStatus("已进入离线演示。点「继续」进入研究设定；模拟结果不会写入真实历史。");
+    setStatus(`已进入离线演示（${id}）。点「继续」进入研究设定；模拟结果不会写入真实历史。`);
   }
 
   function exitOfflineDemo() {
     setOfflineDemoActive(false);
+    setOfflineDemoId("city-panel");
     setSelectedFile(null);
     setStatus("已退出演示，请导入真实数据。");
   }
@@ -2005,15 +2010,15 @@ export default function App() {
     }
 
     if (offlineDemoActive) {
-      if (!offlineDemoSupportedModel(modelType)) {
-        setRunNotice("离线演示仅支持面板固定效应和 OLS，请切换模型。其他模型需要真实服务。");
-        setStatus("离线演示仅支持面板固定效应和 OLS。");
+      if (!offlineDemoSupportedModel(modelType, offlineDemoId)) {
+        setRunNotice("当前离线演示包不支持此模型，请切换到推荐模型或退出演示。");
+        setStatus("当前离线演示包不支持此模型。");
         return;
       }
-      const next = buildOfflineDemoRun(modelType, splitList(independentVariables));
+      const next = buildOfflineDemoRun(modelType, splitList(independentVariables), offlineDemoId);
       setRunResult(next);
       setRunNotice(OFFLINE_DEMO_WARNING);
-      setRecommendation((current) => current ?? buildOfflineDemoRecommendation());
+      setRecommendation((current) => current ?? buildOfflineDemoRecommendation(offlineDemoId));
       setExplanation(null);
       setReport("");
       setViewingHistoryResult(false);
@@ -2356,7 +2361,8 @@ export default function App() {
         researchQuestion,
         dependentVariable.trim(),
         splitList(independentVariables),
-        modelType
+        modelType,
+        offlineDemoId
       );
       setReport(markdown);
       setShowReportPage(true);
@@ -2430,7 +2436,7 @@ export default function App() {
     setBusy("recommend");
     try {
       if (offlineDemoActive) {
-        const next = buildOfflineDemoRecommendation();
+        const next = buildOfflineDemoRecommendation(offlineDemoId);
         setRecommendation(next);
         setModelType(next.model);
         setRunResult(null);
@@ -2462,7 +2468,7 @@ export default function App() {
     if (activeStep === 1) {
       if (!profile) {
         if (offlineDemoActive) {
-          setProfile(buildOfflineDemoProfile());
+          setProfile(buildOfflineDemoProfile(offlineDemoId));
           setStatus("离线画像已就绪，可继续。");
           return;
         }
@@ -2488,10 +2494,10 @@ export default function App() {
   }
 
   function stepTipText() {
-    if (activeStep === 1) return "第 1 步：导入数据。示例只预填；离线演示可无后端体验流程。";
-    if (activeStep === 2) return "第 2 步：明确研究问题与变量，确认后自动准备方案。";
-    if (activeStep === 3) return "第 3 步：核对方案与边界，确认后运行；成功才进入结果。";
-    return "第 4 步：阅读结果与风险，需要时再生成独立报告。";
+    if (activeStep === 1) return "导入数据：官方示例只预填；离线演示可点开列表选择不同场景。";
+    if (activeStep === 2) return "研究设定：核对问题与 Y / X，确认后准备方案。";
+    if (activeStep === 3) return "选模型：核对参数后运行；成功才进入结果。";
+    return "看结果：阅读系数与风险，需要时再生成报告。";
   }
 
   return (
@@ -2499,7 +2505,7 @@ export default function App() {
       <header className="topbar">
         <div className="topbar-left">
           <div>
-            <p className="eyebrow">计量建模小计 · v0.10.7</p>
+            <p className="eyebrow">计量建模小计 · v0.10.8</p>
             <h1>研究工作台</h1>
           </div>
         </div>
@@ -2710,7 +2716,13 @@ export default function App() {
                     <Sparkles size={16} />
                     <span>{busy === "sample" ? "准备中" : "示例"}</span>
                   </button>
-                  <button type="button" className="secondary" onClick={enterOfflineDemo} disabled={isWorking} title="离线演示">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => enterOfflineDemo("city-panel")}
+                    disabled={isWorking}
+                    title="离线演示（默认城市面板；中栏可切换其他演示）"
+                  >
                     <span>离线演示</span>
                   </button>
                 </div>
@@ -3089,4 +3101,5 @@ export default function App() {
     </main>
   );
 }
+
 

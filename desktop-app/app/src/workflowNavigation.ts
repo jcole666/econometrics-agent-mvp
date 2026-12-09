@@ -15,17 +15,17 @@ export type PrimaryAction = {
 
 export function primaryActionForStep(step: number, flags: WorkflowFlags): PrimaryAction {
   if (step === 1) {
-    return { label: flags.profile ? "继续：明确研究问题" : "读取数据", disabled: false };
+    return { label: flags.profile ? "继续：研究设定" : "读取数据", disabled: false };
   }
   if (step === 2) {
     return {
-      label: "确认研究设定",
+      label: "确认设定",
       disabled: !flags.profile || !flags.question || !flags.variables
     };
   }
   if (step === 3) {
     return {
-      label: "确认方案并运行",
+      label: "运行模型",
       disabled: !flags.profile || !flags.question || !flags.variables
     };
   }
