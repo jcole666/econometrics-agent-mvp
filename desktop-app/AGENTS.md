@@ -9,7 +9,7 @@
 
 ## Product docs (keep in sync)
 
-- **Capability truth**: `docs/capability-matrix.md` (currently **v0.10.8**)
+- **Capability truth**: `docs/capability-matrix.md` (currently **v0.10.17**)
 - **Changelog**: `CHANGELOG.md`
 - **User guide**: `docs/user-guide.md`
 - **Architecture**: `docs/architecture.md`

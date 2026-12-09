@@ -18,56 +18,70 @@ export interface ModelPreset {
   model: string;
 }
 
-/** 预设只是快捷填充；任意 OpenAI 兼容地址都可以手填。 */
+/** 预设只是快捷填充；任意 OpenAI 兼容地址都可以手填。不含华为。 */
 export const MODEL_PRESETS: ModelPreset[] = [
   {
-    id: "modelarts",
-    label: "华为 ModelArts",
-    hint: "deepseek-v4-pro / deepseek-flash",
-    baseUrl: "https://api.modelarts-maas.com/openai/v1",
-    model: "deepseek-v4-pro"
+    id: "openai",
+    label: "OpenAI",
+    hint: "gpt-6.2-sol / gpt-5.2 等",
+    baseUrl: "https://api.openai.com/v1",
+    model: "gpt-5.2"
+  },
+  {
+    id: "anthropic",
+    label: "Anthropic",
+    hint: "claude-sonnet-5-5 / fable-5.2（兼容网关）",
+    baseUrl: "https://api.anthropic.com/v1",
+    model: "claude-sonnet-5-5"
   },
   {
     id: "deepseek",
-    label: "DeepSeek 官方",
-    hint: "deepseek-chat / deepseek-reasoner",
+    label: "DeepSeek",
+    hint: "deepseek-chat / deepseek-flash / v4",
     baseUrl: "https://api.deepseek.com/v1",
     model: "deepseek-chat"
   },
   {
-    id: "openai",
-    label: "OpenAI",
-    hint: "gpt-4o-mini 等",
-    baseUrl: "https://api.openai.com/v1",
-    model: "gpt-4o-mini"
+    id: "gemini",
+    label: "Google Gemini",
+    hint: "gemini-3.8-flash / gemini-4（OpenAI 兼容）",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    model: "gemini-3.8-flash"
+  },
+  {
+    id: "grok",
+    label: "xAI Grok",
+    hint: "grok-4.7 / grok-4.6 等",
+    baseUrl: "https://api.x.ai/v1",
+    model: "grok-4.7"
   },
   {
     id: "qwen",
     label: "通义千问",
-    hint: "DashScope 兼容模式",
+    hint: "qwen-max / qwen4-max（DashScope）",
     baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
-    model: "qwen-plus"
+    model: "qwen-max"
   },
   {
     id: "zhipu",
     label: "智谱 GLM",
-    hint: "glm-4-flash 等",
+    hint: "glm-5.4 / glm-4.7 等",
     baseUrl: "https://open.bigmodel.cn/api/paas/v4",
-    model: "glm-4-flash"
+    model: "glm-5.4"
   },
   {
     id: "moonshot",
-    label: "月之暗面",
-    hint: "kimi / moonshot-v1",
+    label: "月之暗面 Kimi",
+    hint: "kimi-k3.1-pro / kimi-k2.5",
     baseUrl: "https://api.moonshot.cn/v1",
-    model: "moonshot-v1-8k"
+    model: "kimi-k2.5"
   },
   {
-    id: "siliconflow",
-    label: "硅基流动",
-    hint: "OpenAI 兼容聚合",
-    baseUrl: "https://api.siliconflow.cn/v1",
-    model: "deepseek-ai/DeepSeek-V3"
+    id: "minimax",
+    label: "MiniMax",
+    hint: "MiniMax-M4 / M2.5 等",
+    baseUrl: "https://api.minimax.chat/v1",
+    model: "MiniMax-M4"
   },
   {
     id: "custom",
@@ -80,8 +94,8 @@ export const MODEL_PRESETS: ModelPreset[] = [
 
 export const DEFAULT_MODEL_SETTINGS: ModelSettings = {
   enabled: false,
-  baseUrl: "https://api.modelarts-maas.com/openai/v1",
-  model: "deepseek-v4-pro",
+  baseUrl: "https://api.deepseek.com/v1",
+  model: "deepseek-chat",
   apiKey: "",
   timeout: "60"
 };
@@ -138,11 +152,12 @@ export function normalizeModelSettings(settings: ModelSettings): ModelSettings {
 
 export function applyPreset(settings: ModelSettings, preset: ModelPreset): ModelSettings {
   if (preset.id === "custom") {
+    // 清空厂商预填，方便自己输入任意兼容网关
     return {
       ...settings,
       enabled: true,
-      baseUrl: settings.baseUrl || "",
-      model: settings.model || ""
+      baseUrl: "",
+      model: ""
     };
   }
   return normalizeModelSettings({
@@ -157,14 +172,17 @@ export function detectPreset(settings: ModelSettings): string {
   const host = safeHost(settings.baseUrl);
   const path = safePath(settings.baseUrl);
   if (!host) return "custom";
-  if (host.includes("modelarts-maas.com")) return "modelarts";
-  if (host === "api.deepseek.com") return "deepseek";
   if (host === "api.openai.com") return "openai";
+  if (host === "api.anthropic.com" || host.includes("anthropic")) return "anthropic";
+  if (host === "api.deepseek.com") return "deepseek";
+  if (host.includes("generativelanguage.googleapis.com") || host.includes("googleapis.com") && path.includes("openai")) {
+    return "gemini";
+  }
+  if (host === "api.x.ai" || host.endsWith(".x.ai")) return "grok";
   if (host.includes("dashscope.aliyuncs.com")) return "qwen";
   if (host.includes("bigmodel.cn")) return "zhipu";
   if (host.includes("moonshot.cn")) return "moonshot";
-  if (host.includes("siliconflow.cn")) return "siliconflow";
-  if (host.includes("volces.com") || path.includes("compatible-mode")) return "custom";
+  if (host.includes("minimax.chat") || host.includes("minimaxi.com")) return "minimax";
   return "custom";
 }
 

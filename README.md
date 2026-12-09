@@ -2,7 +2,7 @@
 
 本地桌面工具，用来做计量建模与结果整理。双击即可用。
 
-**当前版本：v0.10.8**  
+**当前版本：v0.10.17**  
 功能一览：[`docs/capability-matrix.md`](docs/capability-matrix.md)  
 规划备忘：[`desktop-app/docs/roadmap.md`](desktop-app/docs/roadmap.md)
 
@@ -20,18 +20,17 @@ Windows：[Releases 最新版](https://github.com/jcole666/econometrics-agent-mv
 Get-FileHash .\<exe> -Algorithm SHA256
 ```
 
-## v0.10.8 里有什么
+## v0.10.17 里有什么
 
-- 四步主路径：导入 → 研究问题 → 方案运行 → 读结果；底部主按钮；首次欢迎可先体验
-- 离线演示（合成数据 + 固定模拟结果，明确非实证）；示例只预填不自动建模
+- 四步主路径：导入 → 研究问题 → 方案运行 → 读结果；底部固定页脚（确认 / 小计 / 引导）；首次欢迎可先体验
+- 「示例」三选一（主题 + 模型）：城市面板 FE、工资截面 OLS、分数门槛 RDD；离线演示结果标明非实证
+- 模型预设：OpenAI / Anthropic / DeepSeek / Gemini / Grok / 千问 / GLM / Kimi / MiniMax + 自定义
 - 22 个可估计模型（OLS、Logit、面板 FE、DID、RDD、IV、空间、DoubleML 等），系数在本地 Python 里算
 - 变量字典（单位 / 口径 / 来源；未确认显示「待核」），支持建议填写后再人工改
-- 跑前冻结点、批跑对比、版本图（parent / checkpoint）
+- 跑前冻结点、批跑对比、版本图（parent / checkpoint）；版本历史默认展开
 - 本地模型说明与案例对照；IV / DID / RDD 识别助手
 - RDD 断点扫描加严：局部线性 HC1、Bonferroni 校正；未通过则「未发现」；点「采用」后才写入 cutoff
-- RDD 默认带宽修正为 `0.5×SD`，运行结果里写明带宽是默认值还是你指定的；冻结点会记下断点来自扫描还是手填
-- 进阶诊断（VIF / 残差 / 类别平衡）
-- 报告可导出 Markdown / PDF / Word
+- 报告统一正式文档版式，可导出 Markdown / PDF / Word
 - 无 API Key 时仍可用本地指令与识别助手；`.\package-windows.ps1` 支持干净环境打包
 
 实现细节见能力矩阵第三节。

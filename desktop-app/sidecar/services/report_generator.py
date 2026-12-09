@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from sidecar.schemas import ReportRequest, ReportResponse
@@ -7,20 +8,63 @@ from sidecar.schemas import ReportRequest, ReportResponse
 
 def generate_markdown_report(request: ReportRequest) -> ReportResponse:
     missing = _missing_from_request(request)
+    model_label = (request.model_type or "未指定模型").strip()
+    generated_at = datetime.now().strftime("%Y-%m-%d %H:%M")
+    results = request.model_results if isinstance(request.model_results, dict) else {}
+
     sections = [
         "# 计量分析报告",
-        _section("研究问题", request.research_question),
-        _section("模型选择", _model_summary(request.model_type)),
-        _section("核心结果", _results_summary(request.model_type, request.model_results or {})),
-        _section("建模提醒", _model_notes(request.model_type)),
+        _cover_meta(request.research_question, model_label, generated_at, results),
+        "---",
+        _section("一、研究问题", request.research_question or "（未填写）"),
+        _section("二、模型设定与识别策略", _model_summary(model_label)),
+        _section("三、估计结果", _results_summary(model_label, results)),
+        _section("四、诊断与建模提醒", _model_notes(model_label)),
     ]
     if missing:
-        lines = ["以下必报检验在本地指南中列出，但本次结果/诊断中尚未覆盖（不代表已失败，只表示尚未报告）："]
+        lines = [
+            "以下必报检验在本地指南中列出，但本次结果/诊断中尚未覆盖。",
+            "这不代表检验已失败，只表示报告中尚未纳入：",
+            "",
+        ]
         lines.extend(f"- {item}" for item in missing)
-        sections.append(_section("尚未覆盖的检验", "\n".join(lines)))
+        sections.append(_section("五、尚未覆盖的检验", "\n".join(lines)))
     if request.inference_notes:
-        sections.append(_section("分析补充", request.inference_notes))
+        sections.append(_section("六、分析补充", request.inference_notes))
+    sections.append(
+        _section(
+            "七、结论边界",
+            "本报告由工作台根据当前运行结果自动整理，仅供研究草稿与教学演示。"
+            "正式投稿或决策前，请核对变量口径、识别假设、稳健性检验与数据来源。"
+            f" 识别边界：{_boundary_note(model_label)}",
+        )
+    )
     return ReportResponse(markdown="\n\n".join(sections).strip() + "\n")
+
+
+def _cover_meta(
+    question: str,
+    model_label: str,
+    generated_at: str,
+    results: dict[str, Any],
+) -> str:
+    sample = results.get("sample_size")
+    sample_text = str(sample) if sample is not None else "—"
+    q = (question or "（未填写）").strip().replace("\n", " ")
+    if len(q) > 48:
+        q = q[:48] + "…"
+    return "\n".join(
+        [
+            "| 项目 | 内容 |",
+            "| --- | --- |",
+            f"| 报告标题 | 计量分析报告 |",
+            f"| 研究问题 | {q} |",
+            f"| 估计模型 | {model_label} |",
+            f"| 有效样本量 | {sample_text} |",
+            f"| 生成时间 | {generated_at} |",
+            "| 文档性质 | 研究草稿 / 可导出 Markdown、PDF、Word |",
+        ]
+    )
 
 
 def _missing_from_request(request: ReportRequest) -> list[str]:
@@ -47,40 +91,47 @@ def _model_summary(model_type: str) -> str:
     if guide.get("status") == "ok":
         assumptions = list(guide.get("assumptions") or [])[:3]
         summary = str(guide.get("summary") or "").strip()
-        bits = [summary] if summary else [f"当前模型为 {guide.get('label') or model_type}。"]
+        bits = [summary] if summary else [f"当前模型为 **{guide.get('label') or model_type}**。"]
         if assumptions:
-            bits.append("适用前提：" + "；".join(assumptions) + "。")
-        return " ".join(bits)
+            bits.append("")
+            bits.append("**适用前提**")
+            bits.extend(f"- {item}" for item in assumptions)
+        return "\n".join(bits)
 
     explanations = {
         "OLS": "OLS 用于估计连续型被解释变量的基准线性关系，适合作为第一版影响关系模型。",
         "Logit": "Logit 适用于 0/1 型结果变量，解释时应关注预测概率或边际效应。",
         "DID": "DID 适合政策前后、处理组与对照组的比较，核心前提是平行趋势。",
-        "RDD": "RDD 适合存在明确断点或阈值的场景，重点关注断点附近的局部比较。",
+        "RDD": "RDD 适合存在明确断点或门槛的场景，重点关注断点附近的局部比较。",
         "IV-2SLS": "IV-2SLS 适合存在内生性且有可信工具变量的场景。",
         "Panel Fixed Effects": "面板固定效应用于控制个体层面不随时间变化的不可观测差异。",
     }
     normalized = model_type.strip() or "未知模型"
-    return explanations.get(normalized, f"当前模型为 {normalized}，解释前需要继续确认变量定义和模型假设。")
+    return explanations.get(normalized, f"当前模型为 **{normalized}**，解释前需要继续确认变量定义和模型假设。")
 
 
 def _results_summary(model_type: str, results: dict[str, Any]) -> str:
     if not results:
         return "当前还没有模型运行结果。请先运行模型，再把这一节作为正式报告内容。"
 
-    lines = []
+    lines: list[str] = ["### 3.1 拟合概览", ""]
     if results.get("sample_size") is not None:
         lines.append(f"- 有效样本量：{results['sample_size']}")
     if results.get("r_squared") is not None:
-        lines.append(f"- R2：{_fmt(results['r_squared'])}")
+        lines.append(f"- R²：{_fmt(results['r_squared'])}")
     if results.get("r_squared_adjusted") is not None:
-        lines.append(f"- 调整后 R2：{_fmt(results['r_squared_adjusted'])}")
+        lines.append(f"- 调整后 R²：{_fmt(results['r_squared_adjusted'])}")
+    if results.get("f_statistic") is not None:
+        lines.append(f"- F 统计量：{_fmt(results['f_statistic'])}")
+    if results.get("f_pvalue") is not None:
+        lines.append(f"- F 检验 p 值：{_fmt(results['f_pvalue'])}")
 
     coefficients = results.get("coefficients") or []
     if coefficients:
         main = _main_coefficient(coefficients)
+        lines.extend(["", "### 3.2 核心发现", ""])
         if main:
-            lines.append(f"- 核心变量：{_coefficient_sentence(main)}")
+            lines.append(f"- {_coefficient_sentence(main)}")
 
         significant = _significant_coefficients(coefficients)
         if significant:
@@ -93,7 +144,8 @@ def _results_summary(model_type: str, results: dict[str, Any]) -> str:
             lines.append("- 5% 水平显著项：暂未看到通过 5% 显著性检验的解释变量。")
 
         lines.append(f"- 解释边界：{_boundary_note(model_type)}")
-        lines.append("\n| 变量 | 单位 | 系数 | 标准误 | 统计量 | p 值 |")
+        lines.extend(["", "### 3.3 系数表", ""])
+        lines.append("| 变量 | 单位 | 系数 | 标准误 | 统计量 | p 值 |")
         lines.append("|---|---|---:|---:|---:|---:|")
         for item in coefficients:
             unit = str(item.get("unit_display") or "待核")
@@ -121,13 +173,18 @@ def _model_notes(model_type: str) -> str:
         report = list(guide.get("report_writing") or [])[:3]
         chunks: list[str] = []
         if tests:
-            chunks.append("必报检验：" + "；".join(tests) + "。")
+            chunks.append("**必报检验**")
+            chunks.extend(f"- {item}" for item in tests)
+            chunks.append("")
         if misuse:
-            chunks.append("常见误用：" + "；".join(misuse) + "。")
+            chunks.append("**常见误用**")
+            chunks.extend(f"- {item}" for item in misuse)
+            chunks.append("")
         if report:
-            chunks.append("报告写法：" + "；".join(report) + "。")
+            chunks.append("**报告写法**")
+            chunks.extend(f"- {item}" for item in report)
         if chunks:
-            return " ".join(chunks)
+            return "\n".join(chunks).strip()
 
     normalized = model_type.strip()
     notes = {

@@ -31,12 +31,12 @@ body {
 }
 
 /* 主操作按钮：不要波及流程步骤条 .flow-step */
-button:not(.secondary):not(.icon-button):not(.topbar-tool-button):not(.file-button):not(.flow-step) {
+button:not(.secondary):not(.icon-button):not(.topbar-tool-button):not(.file-button):not(.flow-step):not(.demo-menu-item):not(.guide-step-toggle) {
   background: var(--moss);
   color: #fff;
 }
 
-button:not(.secondary):not(.icon-button):not(.topbar-tool-button):not(.file-button):not(.flow-step):hover {
+button:not(.secondary):not(.icon-button):not(.topbar-tool-button):not(.file-button):not(.flow-step):not(.demo-menu-item):not(.guide-step-toggle):hover {
   background: var(--moss-dark);
 }
 

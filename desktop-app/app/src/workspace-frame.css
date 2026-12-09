@@ -1,8 +1,9 @@
 .workspace-frame {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   min-height: 0;
-  height: calc(100vh - 78px);
+  height: 100%;
   overflow: hidden;
 }
 
@@ -14,21 +15,23 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding-bottom: 88px;
+  padding-bottom: 16px;
 }
 
 .workflow-footer {
   position: sticky;
   bottom: 0;
-  z-index: 8;
+  flex: 0 0 auto;
+  z-index: 20;
   display: flex;
   gap: 12px;
   align-items: center;
   justify-content: space-between;
+  margin-top: auto;
   padding: 12px 16px;
   border-top: 1px solid var(--line, #dce7df);
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(8px);
+  background: #fff;
+  box-shadow: 0 -8px 24px rgba(38, 61, 41, 0.08);
 }
 
 .workflow-footer .primary-actions {
@@ -42,6 +45,21 @@
   min-height: 40px;
 }
 
+.workflow-footer .footer-chat-button {
+  min-width: 88px;
+  height: 40px;
+  border-radius: 999px;
+  padding: 0 14px;
+}
+
+.workflow-footer .footer-guide-button {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  padding: 0;
+}
+
 .workflow-stale {
   margin: 0 0 10px;
   padding: 10px 12px;
@@ -53,6 +71,7 @@
 }
 
 .offline-demo-banner {
+  flex: 0 0 auto;
   display: flex;
   gap: 16px;
   align-items: center;
@@ -187,10 +206,11 @@
 
 .import-actions .file-button,
 .import-actions > button,
-.demo-menu > button {
+.demo-menu > button,
+.demo-menu-trigger {
   min-height: 40px;
   margin: 0;
-  padding: 8px 14px;
+  padding: 8px 12px;
   display: inline-flex;
   gap: 8px;
   align-items: center;
@@ -198,16 +218,56 @@
 
 .demo-menu {
   position: relative;
+  min-width: 0;
+}
+
+.file-row .demo-menu {
+  width: 100%;
+}
+
+.file-row .demo-menu > button.demo-menu-trigger,
+button.demo-menu-trigger {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  justify-content: stretch;
+  gap: 0;
+}
+
+.demo-menu-trigger-side {
+  display: inline-flex;
+  align-items: center;
+}
+
+.demo-menu-trigger-left {
+  justify-self: start;
+}
+
+.demo-menu-trigger-label {
+  justify-self: center;
+  text-align: center;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.demo-menu-trigger-right {
+  justify-self: end;
+}
+
+.demo-menu-chevron {
+  flex: 0 0 auto;
 }
 
 .demo-menu-list {
   position: absolute;
   top: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 20;
+  left: 0;
+  z-index: 40;
   width: min(320px, 78vw);
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   gap: 4px;
   padding: 8px;
   border: 1px solid var(--line, #d7dde6);
@@ -217,32 +277,58 @@
   text-align: left;
 }
 
-.demo-menu-list button {
-  display: grid;
+.demo-menu-list-portal {
+  position: fixed;
+  z-index: 1200;
+  max-width: calc(100vw - 24px);
+}
+
+.demo-menu-list button.demo-menu-item,
+button.demo-menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
   gap: 2px;
   width: 100%;
   margin: 0;
   padding: 10px 12px;
   border: 0;
   border-radius: 6px;
-  background: transparent;
+  background: #fff;
   color: var(--ink, #111827);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-shadow: none;
+}
+
+.demo-menu-list button.demo-menu-item:hover,
+button.demo-menu-item:hover {
+  background: #f3f5f8;
+  color: var(--ink, #111827);
+  border-color: transparent;
+}
+
+.demo-menu-list strong,
+button.demo-menu-item strong {
+  display: block;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f2d26;
+  line-height: 1.4;
   text-align: left;
 }
 
-.demo-menu-list button:hover {
-  background: #f3f5f8;
-}
-
-.demo-menu-list strong {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.demo-menu-list span {
+.demo-menu-list span,
+button.demo-menu-item span {
+  display: block;
+  width: 100%;
   font-size: 12px;
   color: var(--muted, #5b6573);
   line-height: 1.45;
+  text-align: left;
 }
 
 .import-selected {
@@ -277,27 +363,41 @@
   margin-bottom: 0;
 }
 
+/* 与 .case-design-contrast 同款：薄荷绿底 + 描边 + 深色加粗标题 */
 .progressive-section {
   min-width: 0;
   margin: 10px 0;
-  border-block: 1px solid #e7ede9;
+  border: 1px solid #d7e0da;
+  border-radius: 12px;
+  padding: 8px 12px;
+  background: #f7faf8;
+  color: #314039;
 }
 
 .progressive-section > summary {
-  padding: 14px 12px;
+  padding: 4px 2px;
   cursor: pointer;
-  color: #708479;
-  font-size: 12px;
-  line-height: 1.6;
-  list-style: none;
-}
-
-.progressive-section > summary::-webkit-details-marker {
-  display: none;
+  color: #314039;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
 }
 
 .progressive-section > summary:hover {
-  background: #f5f9f6;
+  color: #1f2d26;
+  background: #eef4f0;
+  border-radius: 8px;
+}
+
+.progressive-section[open] {
+  background: #f3f8f5;
+  border-color: #c9d6ce;
+}
+
+.progressive-section[open] > summary {
+  margin-bottom: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #d7e0da;
 }
 
 .workspace-drawer {
