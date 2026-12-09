@@ -121,6 +121,7 @@ import {
 import {
   COLUMN_RESIZER_WIDTH,
   DEFAULT_PANEL_HEIGHTS,
+  DEFAULT_RAIL_WIDTHS,
   MIN_LEFT_RAIL,
   MIN_MAIN_RAIL,
   MIN_RIGHT_RAIL,
@@ -181,6 +182,25 @@ import {
   type CheckpointTarget,
 } from "./researchPath";
 import { AnalysisFlow } from "./components/AnalysisFlow";
+import { FirstLaunchPrompt } from "./components/FirstLaunchPrompt";
+import { ImportDataPanel } from "./components/ImportDataPanel";
+import {
+  OFFLINE_DEMO_WARNING,
+  applyOfflineDemoScenario,
+  buildOfflineDemoDictionary,
+  buildOfflineDemoProfile,
+  buildOfflineDemoRecommendation,
+  buildOfflineDemoReport,
+  buildOfflineDemoRun,
+  createOfflineDemoFile,
+  offlineDemoSupportedModel
+} from "./offlineDemo";
+import {
+  canEnterStep,
+  primaryActionForStep,
+  runSucceeded,
+  variablesReady
+} from "./workflowNavigation";
 import { AnalysisSteps } from "./components/AnalysisSteps";
 import { SampleScenarioBrief, DataQualityBrief } from "./components/DataStepViews";
 import {
@@ -198,6 +218,7 @@ const DEPENDENT_VARIABLE_PLACEHOLDER = `例如：${SAMPLE_SCENARIO.dependentVari
 const INDEPENDENT_VARIABLES_PLACEHOLDER = `例如：${SAMPLE_SCENARIO.independentVariables}`;
 const CHAT_PLACEHOLDER = "例如：把创新指数设为 Y，并推荐模型";
 const SETUP_SKIP_KEY = "econometrics-agent.setup-skipped";
+const WELCOME_SEEN_KEY = "econometrics-agent.welcome-seen";
 type ResizeEdge = "left" | "right";
 
 interface ResizeSession {
@@ -302,6 +323,20 @@ export default function App() {
   const [activeStep, setActiveStep] = useState<number>(1);
   const [showReportPage, setShowReportPage] = useState(false);
   const [showGuideDrawer, setShowGuideDrawer] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(() => {
+    try {
+      if (localStorage.getItem(WELCOME_SEEN_KEY) === "1") return false;
+      if (localStorage.getItem(SETUP_SKIP_KEY) === "1") return false;
+      const settings = loadModelSettings();
+      return !(settings.enabled && settings.baseUrl.trim() && settings.model.trim() && settings.apiKey.trim());
+    } catch {
+      return true;
+    }
+  });
+  const [offlineDemoActive, setOfflineDemoActive] = useState(false);
+  const [stepTipDismissed, setStepTipDismissed] = useState(false);
+  const [settingsSnapshot, setSettingsSnapshot] = useState<string | null>(null);
+  const [viewingHistoryResult, setViewingHistoryResult] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [reportAiOpen, setReportAiOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -425,12 +460,27 @@ export default function App() {
     } as CSSProperties;
   }
 
+  function workflowFlags() {
+    return {
+      profile: Boolean(profile),
+      question: question.trim().length > 0,
+      variables: variablesReady(dependentVariable, independentVariables),
+      success: runSucceeded(runResult),
+      report: report.trim().length > 0
+    };
+  }
+
   function showStep(step: number) {
+    const gate = canEnterStep(step, workflowFlags(), { allowHistoryResult: viewingHistoryResult });
+    if (!gate.ok) {
+      setStatus(gate.reason || "请先完成上一步。");
+      return;
+    }
     setActiveStep(step);
-    if (step === 1) setStatus(profile ? "正在查看数据与字段画像。" : "先选择数据并生成字段画像。");
-    if (step === 2) setStatus("请确认变量设定和模型推荐。");
-    if (step === 3) setStatus(recommendation ? "请确认模型路径并运行。" : "先生成模型推荐。");
-    if (step === 4) setStatus(report.trim() ? "报告已生成，可查看或导出。" : "点击生成报告查看分析结果。");
+    if (step === 1) setStatus(profile ? "正在查看导入数据。" : "先选择数据、示例或离线演示。");
+    if (step === 2) setStatus("请确认研究问题、字段与变量。");
+    if (step === 3) setStatus(recommendation ? "请确认分析方案并运行。" : "确认研究设定后将准备方案。");
+    if (step === 4) setStatus(report.trim() ? "报告已生成，可查看或导出。" : "查看结果后可生成报告。");
   }
 
   function startPanelResize(rail: RailId, panelId: PanelId, event: ReactPointerEvent<HTMLDivElement>) {
@@ -456,16 +506,81 @@ export default function App() {
   }
 
   function resetWorkspaceLayout() {
+    setRailWidths(fitRailWidths(DEFAULT_RAIL_WIDTHS, workspaceRailSpace()));
+    setStatus("已恢复默认列宽；当前步骤与分析内容未改动。");
+  }
+
+  function markWelcomeSeen() {
+    try {
+      localStorage.setItem(WELCOME_SEEN_KEY, "1");
+    } catch {
+      setStatus("无法记住首次选择，仍可继续使用工作台。");
+    }
+    setShowWelcome(false);
+  }
+
+  function handleWelcomeConfigure() {
+    markWelcomeSeen();
+    setSetupMode(false);
+    setSettingsDraft({ ...loadModelSettings(), enabled: true });
+    setSettingsOpen(true);
+  }
+
+  function handleWelcomeTry() {
+    markWelcomeSeen();
+    localStorage.setItem(SETUP_SKIP_KEY, "1");
+    setStatus("已先进入体验。可随时从右上角配置 API，或使用离线演示。");
+  }
+
+  function currentSettingsKey() {
+    return JSON.stringify({
+      question: question.trim(),
+      dependent: dependentVariable.trim(),
+      independent: independentVariables.trim(),
+      model: modelType,
+      entity: entityColumn.trim(),
+      time: timeColumn.trim(),
+      cutoff: rddCutoff.trim(),
+      bandwidth: rddBandwidth.trim()
+    });
+  }
+
+  function settingsAreStale() {
+    return Boolean(settingsSnapshot && settingsSnapshot !== currentSettingsKey() && runResult);
+  }
+
+  function enterOfflineDemo() {
+    const demoFile = createOfflineDemoFile();
+    const demoProfile = buildOfflineDemoProfile();
+    const scenario = applyOfflineDemoScenario();
+    fileRef.current = demoFile;
+    setFile(demoFile);
+    setProfile(demoProfile);
+    setOfflineDemoActive(true);
+    setViewingHistoryResult(false);
+    setQuestion(scenario.question);
+    setColumnsInput(scenario.columnsInput);
+    setDependentVariable(scenario.dependentVariable);
+    setIndependentVariables(scenario.independentVariables);
+    setEntityColumn(scenario.entityColumn);
+    setTimeColumn(scenario.timeColumn);
+    setModelType(scenario.modelType);
+    setDictionary(buildOfflineDemoDictionary());
+    setRecommendation(null);
+    setRunResult(null);
+    setRunNotice(null);
+    setExplanation(null);
+    setReport("");
+    setSettingsSnapshot(null);
     setActiveStep(1);
     setShowReportPage(false);
-    setShowGuideDrawer(false);
-    setRailWidths(fitRailWidths(SAMPLE_RAIL_WIDTHS, workspaceRailSpace()));
-    setPanelHeights({
-      left: { ...SAMPLE_PANEL_HEIGHTS.left },
-      main: { ...SAMPLE_PANEL_HEIGHTS.main },
-      right: { ...SAMPLE_PANEL_HEIGHTS.right }
-    });
-    setStatus("已恢复推荐布局。");
+    setStatus("已进入离线演示。点「继续」进入研究设定；模拟结果不会写入真实历史。");
+  }
+
+  function exitOfflineDemo() {
+    setOfflineDemoActive(false);
+    setSelectedFile(null);
+    setStatus("已退出演示，请导入真实数据。");
   }
 
   useEffect(() => {
@@ -653,15 +768,12 @@ export default function App() {
     });
   }, []);
 
-  /** 首次进入：还没配好自己的 API 时，先弹出设置，再开始读数据。 */
+  /** 首次进入改由欢迎提示处理；不再强制弹出 API 表单。 */
   useEffect(() => {
-    if (modelReady) return;
-    if (localStorage.getItem(SETUP_SKIP_KEY) === "1") return;
-    setSetupMode(true);
-    setSettingsDraft({ ...loadModelSettings(), enabled: true });
-    setSettingsOpen(true);
-    setStatus("第一步：填写你自己的模型 API，再开始分析。");
-  }, [modelReady]);
+    if (!showWelcome && modelReady) {
+      setSetupMode(false);
+    }
+  }, [modelReady, showWelcome]);
 
   useEffect(() => {
     return window.workbench?.onDataFileSelected?.((payload) => {
@@ -1468,6 +1580,7 @@ export default function App() {
     try {
       const next = await profileData(file);
       setProfile(next);
+      setOfflineDemoActive(false);
       setColumnsInput(next.columns.map((column) => column.name).join(", "));
       setActiveStep(1);
       setStatus("字段画像已生成，正在自动填写含义…");
@@ -1527,6 +1640,7 @@ export default function App() {
     fileRef.current = sampleFile;
     setFile(sampleFile);
     setProfile(sampleProfile);
+    setOfflineDemoActive(false);
     void refreshDatasetContext(sampleFile);
     setQuestion(SAMPLE_SCENARIO.question);
     setColumnsInput(sampleProfile.columns.map((column) => column.name).join(", "));
@@ -1579,91 +1693,15 @@ export default function App() {
     setBusy("sample");
     setActiveStep(1);
     setSampleStage("data");
+    setOfflineDemoActive(false);
+    setViewingHistoryResult(false);
     try {
       const [sampleFile, sampleProfile] = await Promise.all([loadSampleFile(), loadSampleProfile()]);
       applySampleState(sampleFile, sampleProfile);
-
       const sampleIdentity = await datasetIdentity(sampleFile);
-      // 示例固定 dataset_id，重复点「示例」会堆出很多旧版本；先清历史再演示。
-      try {
-        await clearProjectHistory(sampleIdentity.dataset_id);
-      } catch {
-        /* 无历史或清理失败不挡演示 */
-      }
-      setRuns([]);
-      setCheckpointRecords([]);
-      setActiveCheckpointId(null);
-      setViewingVersionId(null);
-      setCompareIds(null);
-      setComparison(null);
       await prepareSampleDictionary(sampleProfile, sampleIdentity);
-
-      const request = buildSampleRequest(sampleProfile);
-
-      setSampleStage("recommend");
-      setStatus(SAMPLE_STATUS.recommending);
-      const nextRecommendation = await recommendModel(request);
-      const nextModel = nextRecommendation.model || SAMPLE_SCENARIO.modelType;
-      setRecommendation(nextRecommendation);
-      setModelType(nextModel);
-
-      setSampleStage("run");
-      setStatus(SAMPLE_STATUS.running);
-      const nextRunResult = await runModel(sampleFile, request, nextModel);
-      setRunResult(nextRunResult);
-      setRunNotice(nextRunResult.success ? null : nextRunResult.error ?? "模型运行失败。");
-      if (!nextRunResult.success) {
-        throw new Error(nextRunResult.error ?? "模型运行失败。");
-      }
-      const sampleRecord = await saveRun({
-        researchQuestion: SAMPLE_SCENARIO.question,
-        model: nextModel,
-        config: {
-          dependent_variable: SAMPLE_SCENARIO.dependentVariable,
-          independent_variables: splitList(SAMPLE_SCENARIO.independentVariables),
-          entity_column: SAMPLE_SCENARIO.entityColumn,
-          time_column: SAMPLE_SCENARIO.timeColumn,
-          treatment_column: null,
-          running_variable: null,
-          instrument_variable: null
-        },
-        result: nextRunResult,
-        identity: sampleIdentity
-      });
-      void requestExplanation(
-        nextRunResult,
-        SAMPLE_SCENARIO.question,
-        {
-          dependent: SAMPLE_SCENARIO.dependentVariable,
-          independent: splitList(SAMPLE_SCENARIO.independentVariables)
-        },
-        sampleRecord?.version_id ?? null
-      );
-
-      const nextPath = buildResearchPath({
-        profile: sampleProfile,
-        question: SAMPLE_SCENARIO.question,
-        dependentVariable: SAMPLE_SCENARIO.dependentVariable,
-        independentVariables: SAMPLE_SCENARIO.independentVariables,
-        entityColumn: SAMPLE_SCENARIO.entityColumn,
-        timeColumn: SAMPLE_SCENARIO.timeColumn,
-        modelType: nextModel,
-        recommendation: nextRecommendation,
-      });
-      const notes = buildReportNotes({
-        profile: sampleProfile,
-        path: nextPath,
-        recommendation: nextRecommendation,
-        inferenceReasoning: null
-      });
-
-      setSampleStage("report");
-      setStatus(SAMPLE_STATUS.reporting);
-      const nextReport = await generateReport(SAMPLE_SCENARIO.question, nextModel, nextRunResult.results, notes, { enabled: false });
-      setReport(nextReport.markdown);
-      setConfirmedCheckpoints(["question", "data", "variables", "recommendation"]);
-      setSampleStage("ready");
-      setStatus(SAMPLE_STATUS.ready);
+      setSampleStage("data");
+      setStatus("示例已载入并预填建议。请点击「继续：明确研究问题」进入第 2 步；不会自动运行模型。");
     } catch (error) {
       setSampleStage("error");
       setStatus(error instanceof Error ? error.message : SAMPLE_STATUS.failed);
@@ -1863,6 +1901,8 @@ export default function App() {
 
   function openVersion(record: ModelRunRecord) {
     setViewingVersionId(record.version_id);
+    setViewingHistoryResult(true);
+    setOfflineDemoActive(false);
     setRunResult(record.result);
     setRunNotice(null);
     setExplanation(record.ai_explanation);
@@ -1874,7 +1914,8 @@ export default function App() {
     setTreatmentColumn(record.config.treatment_column ?? "");
     setRunningVariable(record.config.running_variable ?? "");
     setInstrumentVariable(record.config.instrument_variable ?? "");
-    setStatus(`正在查看 ${record.version_id}（只读）。字典与数据仍按当前状态，不随快照回滚。`);
+    setActiveStep(4);
+    setStatus(`正在查看 ${record.version_id}（历史结果可直接回看）。字典与数据仍按当前状态，不随快照回滚。`);
   }
 
   function continueFromVersion(record: ModelRunRecord) {
@@ -1957,6 +1998,31 @@ export default function App() {
     }
     if (!requireRunVariables()) return;
 
+    if (settingsAreStale()) {
+      setActiveStep(2);
+      setStatus("研究设定已变化，请重新确认研究设定。");
+      return;
+    }
+
+    if (offlineDemoActive) {
+      if (!offlineDemoSupportedModel(modelType)) {
+        setRunNotice("离线演示仅支持面板固定效应和 OLS，请切换模型。其他模型需要真实服务。");
+        setStatus("离线演示仅支持面板固定效应和 OLS。");
+        return;
+      }
+      const next = buildOfflineDemoRun(modelType, splitList(independentVariables));
+      setRunResult(next);
+      setRunNotice(OFFLINE_DEMO_WARNING);
+      setRecommendation((current) => current ?? buildOfflineDemoRecommendation());
+      setExplanation(null);
+      setReport("");
+      setViewingHistoryResult(false);
+      setSettingsSnapshot(currentSettingsKey());
+      setActiveStep(4);
+      setStatus("模拟运行完成，未写入真实历史。");
+      return;
+    }
+
     setBusy("run");
     setRunNotice(null);
     try {
@@ -1970,6 +2036,9 @@ export default function App() {
       setViewingVersionId(null);
       setStatus(next.success ? "模型运行完成。" : next.error ?? "模型运行已停止。");
       if (next.success) {
+        setSettingsSnapshot(currentSettingsKey());
+        setViewingHistoryResult(false);
+        setActiveStep(4);
         const current = await ensureIdentity();
         let versionId: string | null = null;
         if (current) {
@@ -2277,6 +2346,24 @@ export default function App() {
   async function makeReport() {
     const researchQuestion = requireResearchQuestion();
     if (!researchQuestion) return;
+    if (!runSucceeded(runResult)) {
+      setStatus("请先成功运行模型后再生成报告。");
+      return;
+    }
+
+    if (offlineDemoActive) {
+      const markdown = buildOfflineDemoReport(
+        researchQuestion,
+        dependentVariable.trim(),
+        splitList(independentVariables),
+        modelType
+      );
+      setReport(markdown);
+      setShowReportPage(true);
+      setActiveStep(4);
+      setStatus("离线演示报告已生成（非实证结论）。");
+      return;
+    }
 
     setBusy("report");
     try {
@@ -2330,12 +2417,89 @@ export default function App() {
     if (message) setStatus(message);
   }
 
+
+  async function confirmResearchSettings() {
+    if (!profile) {
+      setStatus("请先导入并读取数据。");
+      return;
+    }
+    if (!question.trim() || !variablesReady(dependentVariable, independentVariables)) {
+      setStatus("请先填写研究问题与 Y / X。");
+      return;
+    }
+    setBusy("recommend");
+    try {
+      if (offlineDemoActive) {
+        const next = buildOfflineDemoRecommendation();
+        setRecommendation(next);
+        setModelType(next.model);
+        setRunResult(null);
+        setReport("");
+        setExplanation(null);
+        setSettingsSnapshot(currentSettingsKey());
+        setActiveStep(3);
+        setStatus("离线演示方案已准备，可确认并运行。");
+        return;
+      }
+      await recommend();
+      setRunResult(null);
+      setReport("");
+      setExplanation(null);
+      setSettingsSnapshot(currentSettingsKey());
+      setActiveStep(3);
+      setStatus("研究设定已确认，请核对方案后运行。");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handlePrimaryWorkflowAction() {
+    const action = primaryActionForStep(activeStep, workflowFlags());
+    if (action.disabled || isWorking) {
+      setStatus(action.disabled ? "请先补全当前步骤所需内容。" : "请等待当前操作完成。");
+      return;
+    }
+    if (activeStep === 1) {
+      if (!profile) {
+        if (offlineDemoActive) {
+          setProfile(buildOfflineDemoProfile());
+          setStatus("离线画像已就绪，可继续。");
+          return;
+        }
+        await loadProfile();
+        return;
+      }
+      showStep(2);
+      return;
+    }
+    if (activeStep === 2) {
+      await confirmResearchSettings();
+      return;
+    }
+    if (activeStep === 3) {
+      await run();
+      return;
+    }
+    if (report.trim()) {
+      setShowReportPage(true);
+      return;
+    }
+    await makeReport();
+  }
+
+  function stepTipText() {
+    if (activeStep === 1) return "第 1 步：导入数据。示例只预填；离线演示可无后端体验流程。";
+    if (activeStep === 2) return "第 2 步：明确研究问题与变量，确认后自动准备方案。";
+    if (activeStep === 3) return "第 3 步：核对方案与边界，确认后运行；成功才进入结果。";
+    return "第 4 步：阅读结果与风险，需要时再生成独立报告。";
+  }
+
   return (
     <main className="shell">
       <header className="topbar">
         <div className="topbar-left">
           <div>
-            <p className="eyebrow">计量建模小计 · v0.10.5</p>
+            <p className="eyebrow">计量建模小计 · v0.10.7</p>
             <h1>研究工作台</h1>
           </div>
         </div>
@@ -2352,15 +2516,15 @@ export default function App() {
             className="topbar-tool-button"
             type="button"
             onClick={resetWorkspaceLayout}
-            title="恢复推荐工作台布局"
+            title="仅恢复默认列宽，不改变当前步骤和分析内容"
           >
             <RotateCcw size={16} />
-            <span>重置布局</span>
+            <span>恢复列宽</span>
           </button>
           <button
             className="icon-button"
             type="button"
-            onClick={() => setShowGuideDrawer(true)}
+            onClick={() => { setShowGuideDrawer(true); setStepTipDismissed(false); }}
             title="使用文档"
             aria-label="使用文档"
           >
@@ -2377,6 +2541,20 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      {showWelcome ? (
+        <FirstLaunchPrompt onConfigure={handleWelcomeConfigure} onTry={handleWelcomeTry} />
+      ) : null}
+
+      {offlineDemoActive ? (
+        <div className="offline-demo-banner" role="status">
+          <strong>离线演示</strong>
+          <span>{OFFLINE_DEMO_WARNING} 字段关系网络可看；高级检验与批跑未模拟。</span>
+          <button className="secondary" type="button" onClick={exitOfflineDemo}>
+            退出演示
+          </button>
+        </div>
+      ) : null}
 
       {settingsOpen ? (
         <SettingsDialog
@@ -2528,9 +2706,12 @@ export default function App() {
                     <span>选择</span>
                     <input type="file" accept=".csv,.xlsx,.xls" onChange={onFileChange} />
                   </label>
-                  <button type="button" onClick={loadSampleScenario} disabled={isWorking} title="一键加载示例数据">
+                  <button type="button" onClick={loadSampleScenario} disabled={isWorking} title="加载示例数据（仅预填，不自动跑模型）">
                     <Sparkles size={16} />
                     <span>{busy === "sample" ? "准备中" : "示例"}</span>
+                  </button>
+                  <button type="button" className="secondary" onClick={enterOfflineDemo} disabled={isWorking} title="离线演示">
+                    <span>离线演示</span>
                   </button>
                 </div>
                 <div className="filename">{file?.name ?? "尚未选择文件"}</div>
@@ -2547,23 +2728,26 @@ export default function App() {
                 onPointerDown={(event) => startPanelResize("left", "data", event)}
                 onDoubleClick={() => resetPanelRail("left")}
               />
-              <Panel title="版本历史" icon={<History size={17} />}>
-                <ModelRunHistory
-                  runs={runs}
-                  checkpoints={checkpointRecords}
-                  activeVersionId={activeVersionId}
-                  viewingVersionId={viewingVersionId}
-                  dictionary={dictionary}
-                  busy={compareBusy}
-                  notice={runSaveNotice}
-                  onOpen={openVersion}
-                  onContinue={continueFromVersion}
-                  onCompare={compareVersions}
-                  onRestoreCheckpoint={(checkpointId) => void restoreFreezeCheckpoint(checkpointId)}
-                  showMinimap
-                  compact
-                />
-              </Panel>
+              <details className="progressive-section" open={runs.length > 0}>
+                <summary>版本历史（默认可折叠）</summary>
+                <Panel title="版本历史" icon={<History size={17} />}>
+                  <ModelRunHistory
+                    runs={runs}
+                    checkpoints={checkpointRecords}
+                    activeVersionId={activeVersionId}
+                    viewingVersionId={viewingVersionId}
+                    dictionary={dictionary}
+                    busy={compareBusy}
+                    notice={runSaveNotice}
+                    onOpen={openVersion}
+                    onContinue={continueFromVersion}
+                    onCompare={compareVersions}
+                    onRestoreCheckpoint={(checkpointId) => void restoreFreezeCheckpoint(checkpointId)}
+                    showMinimap
+                    compact
+                  />
+                </Panel>
+              </details>
             </aside>
 
             <ColumnResizeHandle
@@ -2573,10 +2757,11 @@ export default function App() {
             />
 
             <section className="rail rail-main">
-              
+              <div className="workspace-frame">
               <AnalysisFlow
                 activeStep={activeStep}
                 profile={profile}
+                question={question}
                 dependentVariable={dependentVariable}
                 independentVariables={independentVariables}
                 recommendation={recommendation}
@@ -2587,7 +2772,33 @@ export default function App() {
                 isWorking={isWorking}
                 file={file}
               />
-
+              {!stepTipDismissed ? (
+                <div className="step-tip">
+                  <span>{stepTipText()}</span>
+                  <button type="button" className="secondary" onClick={() => setStepTipDismissed(true)}>
+                    关闭提示
+                  </button>
+                </div>
+              ) : null}
+              {settingsAreStale() ? (
+                <div className="workflow-stale" role="status">
+                  研究设定或模型已变更，旧结果仅供回看；请重新确认并运行。已保存的历史版本不受影响。
+                </div>
+              ) : null}
+              <div className="workspace-scroll">
+              {activeStep === 1 ? (
+                <ImportDataPanel
+                  file={file}
+                  profile={profile}
+                  isWorking={isWorking}
+                  onPickFile={() => {
+                    const input = document.querySelector('.rail-left input[type="file"]') as HTMLInputElement | null;
+                    input?.click();
+                  }}
+                  onLoadSample={() => void loadSampleScenario()}
+                  onOfflineDemo={enterOfflineDemo}
+                />
+              ) : null}
                             <AnalysisSteps
                 activeStep={activeStep}
                 modelReady={modelReady}
@@ -2718,6 +2929,29 @@ export default function App() {
                 exportReportPdf={exportReportPdf}
                 exportReportWord={exportReportWord}
               />
+              </div>
+              <div className="workflow-footer">
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={isWorking || activeStep <= 1}
+                  onClick={() => showStep(Math.max(1, activeStep - 1))}
+                >
+                  <ArrowLeft size={16} />
+                  <span>上一步</span>
+                </button>
+                <div className="primary-actions">
+                  <button
+                    type="button"
+                    disabled={isWorking || primaryActionForStep(activeStep, workflowFlags()).disabled}
+                    onClick={() => void handlePrimaryWorkflowAction()}
+                  >
+                    <Play size={16} />
+                    <span>{primaryActionForStep(activeStep, workflowFlags()).label}</span>
+                  </button>
+                </div>
+              </div>
+              </div>
             </section>
 
             {showChat ? (
@@ -2845,7 +3079,7 @@ export default function App() {
           <button
             className="guide-floating-button"
             type="button"
-            onClick={() => setShowGuideDrawer(true)}
+            onClick={() => { setShowGuideDrawer(true); setStepTipDismissed(false); }}
             title="使用文档"
           >
             <HelpCircle size={22} />

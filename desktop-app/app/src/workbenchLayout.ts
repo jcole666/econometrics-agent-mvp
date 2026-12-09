@@ -1,7 +1,7 @@
 const LAYOUT_WIDTHS_KEY = "econometrics-agent.layout-widths";
 const PANEL_HEIGHTS_KEY = "econometrics-agent.panel-heights";
 
-const DEFAULT_RAIL_WIDTHS = { left: 330, right: 360 };
+export const DEFAULT_RAIL_WIDTHS = { left: 330, right: 360 };
 
 export const MIN_LEFT_RAIL = 280;
 export const MIN_MAIN_RAIL = 420;

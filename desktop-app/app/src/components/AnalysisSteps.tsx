@@ -11,11 +11,10 @@ import {
   TableProperties,
   Wand2
 } from "lucide-react";
-import { type Ref } from "react";
+import { useState, type Ref } from "react";
 
 import { MODEL_OPTIONS } from "../modelOptions";
 import type { ModelSettings } from "../modelSettings";
-import { MarkdownBody } from "../markdown";
 import type { CheckpointTarget, CollaborationCheckpoint, ResearchPath } from "../researchPath";
 import type { SpatialMode } from "../modelWorkflow";
 import type {
@@ -37,6 +36,7 @@ import { ModelRunCompare } from "./ModelRunCompare";
 import { RelationshipCharts } from "./RelationshipCharts";
 import { RunResultPanel } from "./RunResultPanel";
 import { VariableDictionaryPanel } from "./VariableDictionaryPanel";
+import { WorkspaceDrawer } from "./WorkspaceDrawer";
 import { ColumnMultiSelect, ColumnSelect, Input, Panel } from "./WorkbenchChrome";
 
 export type AnalysisStepsProps = {
@@ -569,25 +569,31 @@ export function Step1DataPanel(props: Step1DataPanelProps) {
       </Panel>
       {profile ? (
         <>
-          <Panel title="字段含义核对" icon={<Wand2 size={17} />}>
-            <VariableDictionaryPanel
-              columns={profile.columns}
-              dictionary={dictionary}
-              busy={busy === "dictionary"}
-              notice={dictionaryNotice}
-              onInfer={() => void inferDictionary()}
-              onPreview={previewDictionary}
-              onConfirm={confirmDictionary}
-            />
-          </Panel>
+          <details className="progressive-section">
+            <summary>字段含义核对（默认收起，按需展开）</summary>
+            <Panel title="字段含义核对" icon={<Wand2 size={17} />}>
+              <VariableDictionaryPanel
+                columns={profile.columns}
+                dictionary={dictionary}
+                busy={busy === "dictionary"}
+                notice={dictionaryNotice}
+                onInfer={() => void inferDictionary()}
+                onPreview={previewDictionary}
+                onConfirm={confirmDictionary}
+              />
+            </Panel>
+          </details>
           <Panel title="字段画像" icon={<TableProperties size={17} />}>
-            <RelationshipCharts
-              file={file}
-              profile={profile}
-              dictionary={dictionary}
-              outcome={dependentVariable.trim() || undefined}
-            />
             <ProfileTable profile={profile} dictionary={dictionary} />
+            <details className="progressive-section">
+              <summary>关系图与分布（按需展开）</summary>
+              <RelationshipCharts
+                file={file}
+                profile={profile}
+                dictionary={dictionary}
+                outcome={dependentVariable.trim() || undefined}
+              />
+            </details>
           </Panel>
         </>
       ) : (
@@ -682,6 +688,7 @@ export function Step2VariablesPanel(props: Step2VariablesPanelProps) {
   } = props;
 
   const columnNames = (profile?.columns ?? []).map((column) => column.name);
+  const [profileDrawerOpen, setProfileDrawerOpen] = useState(false);
 
   return (
     <div className="dynamic-stack">
@@ -759,25 +766,36 @@ export function Step2VariablesPanel(props: Step2VariablesPanelProps) {
                 setAiSuggested((current) => ({ ...current, time: false }));
               }}
             />
-            <ColumnSelect label="处理列" value={treatmentColumn} options={columnNames} onChange={setTreatmentColumn} />
-            <ColumnSelect label="断点变量" value={runningVariable} options={columnNames} onChange={setRunningVariable} />
-            <ColumnSelect label="工具变量" value={instrumentVariable} options={columnNames} onChange={setInstrumentVariable} />
-            <ColumnSelect
-              label="选择列 selection"
-              value={selectionColumn}
-              options={columnNames}
-              aiSuggested={aiSuggested.selection}
-              onChange={(value) => {
-                setSelectionColumn(value);
-                setAiSuggested((current) => ({ ...current, selection: false }));
-              }}
-            />
-            <Input label="政策时点" value={policyPeriod} onChange={setPolicyPeriod} />
-            <Input label="分位数 quantile" value={quantile} onChange={setQuantile} />
-            <Input label="RDD cutoff" value={rddCutoff} onChange={setRddCutoff} />
-            <Input label="RDD bandwidth" value={rddBandwidth} onChange={setRddBandwidth} />
           </div>
+          <details className="progressive-section">
+            <summary>进阶角色参数（处理 / 断点 / 工具变量等，默认收起）</summary>
+            <div className="mini-grid">
+              <ColumnSelect label="处理列" value={treatmentColumn} options={columnNames} onChange={setTreatmentColumn} />
+              <ColumnSelect label="断点变量" value={runningVariable} options={columnNames} onChange={setRunningVariable} />
+              <ColumnSelect label="工具变量" value={instrumentVariable} options={columnNames} onChange={setInstrumentVariable} />
+              <ColumnSelect
+                label="选择列 selection"
+                value={selectionColumn}
+                options={columnNames}
+                aiSuggested={aiSuggested.selection}
+                onChange={(value) => {
+                  setSelectionColumn(value);
+                  setAiSuggested((current) => ({ ...current, selection: false }));
+                }}
+              />
+              <Input label="政策时点" value={policyPeriod} onChange={setPolicyPeriod} />
+              <Input label="分位数 quantile" value={quantile} onChange={setQuantile} />
+              <Input label="RDD cutoff" value={rddCutoff} onChange={setRddCutoff} />
+              <Input label="RDD bandwidth" value={rddBandwidth} onChange={setRddBandwidth} />
+            </div>
+          </details>
           <VariableColumnReference profile={profile} />
+          {profile ? (
+            <button type="button" className="secondary" onClick={() => setProfileDrawerOpen(true)}>
+              <TableProperties size={16} />
+              <span>完整字段画像</span>
+            </button>
+          ) : null}
           {autofillHints.length ? (
             <ul className="note variable-hints-footer">
               {autofillHints.map((hint) => (
@@ -786,11 +804,18 @@ export function Step2VariablesPanel(props: Step2VariablesPanelProps) {
             </ul>
           ) : null}
           <p className="note variable-hints-footer">
-            先选好 Y / X 与角色列；模型推荐请到第 3 步「形成模型路径」。
+            先选好 Y / X 与角色列；确认研究设定后会进入方案页。
           </p>
         </div>
       </Panel>
       <p className="note">字段含义可在第 1 步核对；这里确认 Y / X 角色与进阶列。</p>
+      <WorkspaceDrawer
+        open={profileDrawerOpen}
+        title="完整字段画像"
+        onClose={() => setProfileDrawerOpen(false)}
+      >
+        {profile ? <ProfileTable profile={profile} /> : <p className="note">尚无字段画像。</p>}
+      </WorkspaceDrawer>
     </div>
   );
 }
@@ -1120,91 +1145,97 @@ export function Step3ModelPathPanel(props: Step3ModelPathPanelProps) {
         </Panel>
       ) : null}
 
-      <Panel title="批并行（可选）" icon={<TableProperties size={17} />}>
-        <p className="note">
-          一次试多种设定时再用。日常单次建模可忽略本块，直接点上方「运行模型」。
-        </p>
-        <div className="mini-grid">
-          <label>
-            意图
-            <select
-              value={batchIntent}
-              onChange={(event) => setBatchIntent(event.target.value as "exploratory" | "confirmatory")}
-            >
-              <option value="exploratory">探索性：多设定对比</option>
-              <option value="confirmatory">验证性：按冻结点复跑</option>
-            </select>
-          </label>
-        </div>
-        <div className="action-row action-row-wrap">
-          <button type="button" className="secondary" onClick={syncBatchSpecsTemplate} title="按当前变量生成可编辑批设定">
-            1. 生成设定
-          </button>
-          <button type="button" onClick={() => void runBatchExplore()} disabled={isWorking} title="按下方设定并行跑多组模型">
-            2. 提交批跑
-          </button>
-          <button type="button" className="secondary" onClick={() => void compareActiveBatch()} title="对比最近批次结果">
-            对比
-          </button>
-          <button type="button" className="secondary" onClick={() => void exportActiveBatch()} title="导出批次摘要">
-            导出
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => void rerunActiveCheckpoint()}
-            disabled={isWorking}
-            title="按当前冻结点设定重新跑"
-          >
-            冻结点重跑
-          </button>
-        </div>
-        <label className="full-width">
-          批设定（高级，可改）
-          <textarea
-            className="batch-specs-editor"
-            value={batchSpecsText}
-            onChange={(event) => setBatchSpecsText(event.target.value)}
-            rows={14}
-          />
-        </label>
-        {batchNotice ? <p className="note">{batchNotice}</p> : null}
-        {batchRows.length ? (
-          <div className="batch-compare-box">
-            <table>
-              <thead>
-                <tr>
-                  <th>spec</th>
-                  <th>model</th>
-                  <th>status</th>
-                  <th>main coef</th>
-                </tr>
-              </thead>
-              <tbody>
-                {batchRows.map((item) => (
-                  <tr key={String(item.spec_id ?? item.run_id)}>
-                    <td>{String(item.spec_id ?? "")}</td>
-                    <td>{String(item.model ?? "")}</td>
-                    <td>{String(item.status ?? "")}</td>
-                    <td>{String(item.main_coef ?? "—")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <details className="progressive-section">
+        <summary>批并行与设定对比（默认收起）</summary>
+        <Panel title="批并行（可选）" icon={<TableProperties size={17} />}>
+          <p className="note">
+            一次试多种设定时再用。日常单次建模可忽略本块，直接点底部「确认方案并运行」。
+          </p>
+          <div className="mini-grid">
+            <label>
+              意图
+              <select
+                value={batchIntent}
+                onChange={(event) => setBatchIntent(event.target.value as "exploratory" | "confirmatory")}
+              >
+                <option value="exploratory">探索性：多设定对比</option>
+                <option value="confirmatory">验证性：按冻结点复跑</option>
+              </select>
+            </label>
           </div>
-        ) : null}
-      </Panel>
+          <div className="action-row action-row-wrap">
+            <button type="button" className="secondary" onClick={syncBatchSpecsTemplate} title="按当前变量生成可编辑批设定">
+              1. 生成设定
+            </button>
+            <button type="button" onClick={() => void runBatchExplore()} disabled={isWorking} title="按下方设定并行跑多组模型">
+              2. 提交批跑
+            </button>
+            <button type="button" className="secondary" onClick={() => void compareActiveBatch()} title="对比最近批次结果">
+              对比
+            </button>
+            <button type="button" className="secondary" onClick={() => void exportActiveBatch()} title="导出批次摘要">
+              导出
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => void rerunActiveCheckpoint()}
+              disabled={isWorking}
+              title="按当前冻结点设定重新跑"
+            >
+              冻结点重跑
+            </button>
+          </div>
+          <label className="full-width">
+            批设定（高级，可改）
+            <textarea
+              className="batch-specs-editor"
+              value={batchSpecsText}
+              onChange={(event) => setBatchSpecsText(event.target.value)}
+              rows={14}
+            />
+          </label>
+          {batchNotice ? <p className="note">{batchNotice}</p> : null}
+          {batchRows.length ? (
+            <div className="batch-compare-box">
+              <table>
+                <thead>
+                  <tr>
+                    <th>spec</th>
+                    <th>model</th>
+                    <th>status</th>
+                    <th>main coef</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {batchRows.map((item) => (
+                    <tr key={String(item.spec_id ?? item.run_id)}>
+                      <td>{String(item.spec_id ?? "")}</td>
+                      <td>{String(item.model ?? "")}</td>
+                      <td>{String(item.status ?? "")}</td>
+                      <td>{String(item.main_coef ?? "—")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </Panel>
+      </details>
 
       {researchPath ? (
-        <Panel title="研究路径" icon={<Sparkles size={17} />}>
-          <ResearchPathView path={researchPath} onUseQuestion={useCandidateQuestion} />
-          <CollaborationCheckpoints
-            checkpoints={collaborationCheckpoints}
-            confirmedIds={confirmedCheckpoints}
-            onToggle={toggleCheckpoint}
-            onFocus={focusCheckpointTarget}
-          />
-        </Panel>
+        <details className="progressive-section">
+          <summary>研究路径与协作检查（默认收起）</summary>
+          <Panel title="研究路径" icon={<Sparkles size={17} />}>
+            <ResearchPathView path={researchPath} onUseQuestion={useCandidateQuestion} />
+            <CollaborationCheckpoints
+              checkpoints={collaborationCheckpoints}
+              confirmedIds={confirmedCheckpoints}
+              onToggle={toggleCheckpoint}
+              onFocus={focusCheckpointTarget}
+            />
+          </Panel>
+        </details>
       ) : null}
       {runResult ? (
         <Panel title="模型结果" icon={<Activity size={17} />}>
@@ -1320,12 +1351,9 @@ export function Step4ReportPanel(props: Step4ReportPanelProps) {
             </button>
           </div>
           {report.trim() ? (
-            <div className="report-entry">
-              <MarkdownBody value={report} className="report report-rendered chat-markdown" />
-              <div className="report-entry-actions" />
-            </div>
+            <p className="note">报告已生成。请点「查看」打开独立阅读页，主界面不再铺满预览。</p>
           ) : (
-            <div className="report report-empty">尚未生成报告。点击"生成报告"开始。</div>
+            <div className="report report-empty">尚未生成报告。点击「生成报告」开始。</div>
           )}
         </div>
       </Panel>

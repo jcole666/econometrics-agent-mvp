@@ -26,3 +26,5 @@ release-*/
 .local_project_data/
 .pytest_cache/
 desktop-app/app/scripts/
+_review_frontend_zip/
+
