@@ -1,20 +1,21 @@
 import type { DataProfile, ModelRecommendation, RunModelResponse } from "../types";
+import { variablesReady, runSucceeded } from "../workflowNavigation";
 
 export function AnalysisFlow({
   activeStep,
   profile,
+  question,
   dependentVariable,
   independentVariables,
   recommendation,
   runResult,
   isWorking,
   file,
-  onShowStep,
-  onRun,
-  onMakeReport
+  onShowStep
 }: {
   activeStep: number;
   profile: DataProfile | null;
+  question: string;
   dependentVariable: string;
   independentVariables: string;
   recommendation: ModelRecommendation | null;
@@ -22,75 +23,93 @@ export function AnalysisFlow({
   isWorking: boolean;
   file: File | null;
   onShowStep: (step: number) => void;
-  onRun: () => void;
-  onMakeReport: () => void;
+  onRun?: () => void;
+  onMakeReport?: () => void;
+  allowHistoryResult?: boolean;
 }) {
+  const flags = {
+    profile: Boolean(profile),
+    question: question.trim().length > 0,
+    variables: variablesReady(dependentVariable, independentVariables),
+    success: runSucceeded(runResult),
+    report: false
+  };
+
   const stepHint =
     activeStep === 1
-      ? "下一步：确认变量"
+      ? "下一步：明确研究问题"
       : activeStep === 2
-        ? "下一步：形成模型路径"
+        ? "下一步：确认分析方案"
         : activeStep === 3
-          ? "下一步：解释结果"
+          ? "下一步：阅读研究结果"
           : "分析完成";
 
+  function go(step: number) {
+    if (isWorking) return;
+    onShowStep(step);
+  }
+
   return (
-    <div className="flow-overview">
+    <div className="flow-overview workflow-chrome">
       <div className="flow-overview-head">
         <h2>分析流程</h2>
         <span className="note">{stepHint}</span>
       </div>
       <div className="flow-step-grid">
         <button
-          className={`flow-step ${activeStep === 1 ? "flow-step-active" : ""} ${profile ? "flow-step-done" : ""}`}
+          className={`flow-step ${activeStep === 1 ? "flow-step-active" : ""} ${profile || file ? "flow-step-done" : ""}`}
           type="button"
-          onClick={() => onShowStep(1)}
+          disabled={isWorking}
+          onClick={() => go(1)}
         >
           <span className="flow-step-index">1</span>
           <div className="flow-step-copy">
             <span className="flow-step-title">
-              <strong>读取数据</strong>
+              <strong>导入数据</strong>
             </span>
-            <span>选择 CSV 或 Excel 后生成画像</span>
+            <span>选择文件、示例或离线演示</span>
           </div>
         </button>
         <button
-          className={`flow-step ${activeStep === 2 ? "flow-step-active" : ""} ${dependentVariable || independentVariables ? "flow-step-done" : ""}`}
+          className={`flow-step ${activeStep === 2 ? "flow-step-active" : ""} ${flags.variables ? "flow-step-done" : ""}`}
           type="button"
-          onClick={() => onShowStep(2)}
+          disabled={isWorking}
+          onClick={() => go(2)}
         >
           <span className="flow-step-index">2</span>
           <div className="flow-step-copy">
             <span className="flow-step-title">
-              <strong>确认变量</strong>
+              <strong>明确研究问题</strong>
             </span>
-            <span>识别或手动填写 Y / X</span>
+            <span>核对问题、字段与 Y / X</span>
           </div>
         </button>
         <button
           className={`flow-step ${activeStep === 3 ? "flow-step-active" : ""} ${recommendation ? "flow-step-done" : ""}`}
           type="button"
-          onClick={() => onShowStep(3)}
+          disabled={isWorking}
+          onClick={() => go(3)}
         >
           <span className="flow-step-index">3</span>
           <div className="flow-step-copy">
             <span className="flow-step-title">
-              <strong>形成模型路径</strong>
+              <strong>确认分析方案</strong>
             </span>
-            <span>结合研究问题推荐模型</span>
+            <span>检查模型、参数与边界</span>
           </div>
         </button>
         <button
-          className={`flow-step ${activeStep === 4 ? "flow-step-active" : ""} ${runResult ? "flow-step-done" : ""}`}
+          className={`flow-step ${activeStep === 4 ? "flow-step-active" : ""} ${flags.success ? "flow-step-done" : ""}`}
           type="button"
-          onClick={() => onShowStep(4)}
+          disabled={isWorking}
+          onClick={() => go(4)}
         >
           <span className="flow-step-index">4</span>
           <div className="flow-step-copy">
             <span className="flow-step-title">
-              <strong>解释结果</strong>
+              <strong>阅读研究结果</strong>
             </span>
-            <span>查看系数、显著性和边界</span>
+            <span>查看系数、解读与报告</span>
           </div>
         </button>
       </div>

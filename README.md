@@ -2,7 +2,7 @@
 
 本地桌面工具，用来做计量建模与结果整理。双击即可用。
 
-**当前版本：v0.10.6**  
+**当前版本：v0.10.7**  
 功能一览：[`docs/capability-matrix.md`](docs/capability-matrix.md)  
 规划备忘：[`desktop-app/docs/roadmap.md`](desktop-app/docs/roadmap.md)
 
@@ -20,8 +20,10 @@ Windows：[Releases 最新版](https://github.com/jcole666/econometrics-agent-mv
 Get-FileHash .\<exe> -Algorithm SHA256
 ```
 
-## v0.10.6 里有什么
+## v0.10.7 里有什么
 
+- 四步主路径：导入 → 研究问题 → 方案运行 → 读结果；底部主按钮；首次欢迎可先体验
+- 离线演示（合成数据 + 固定模拟结果，明确非实证）；示例只预填不自动建模
 - 22 个可估计模型（OLS、Logit、面板 FE、DID、RDD、IV、空间、DoubleML 等），系数在本地 Python 里算
 - 变量字典（单位 / 口径 / 来源；未确认显示「待核」），支持建议填写后再人工改
 - 跑前冻结点、批跑对比、版本图（parent / checkpoint）

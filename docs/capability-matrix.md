@@ -1,6 +1,6 @@
 # 能力矩阵
 
-当前版本（v0.10.6）实际可用的功能一览。规划想法另见 [`desktop-app/docs/roadmap.md`](../desktop-app/docs/roadmap.md)。
+当前版本（v0.10.7）实际可用的功能一览。规划想法另见 [`desktop-app/docs/roadmap.md`](../desktop-app/docs/roadmap.md)。
 
 更新日期：2026-12-08
 
@@ -46,7 +46,9 @@
 | 空间权重 / DoubleML 参数 | 已实现（前端表单 → Form 字段） |
 | 进阶诊断 VIF / 残差 / 类别平衡 | 已实现（OLS / Logit / Probit / Poisson / 面板 FE） |
 | 报告导出 | 已实现（MD / PDF / Word：`POST /export-report-docx`） |
-| 四步引导 | 已实现（主按钮；跑完聚焦结果；第 4 步解读 + 报告） |
+| 四步引导 | 已实现（导入→问题→方案→结果；底部主按钮；步骤门禁） |
+| 首次欢迎 / 离线演示 | 已实现（可先体验；离线为显式合成演示，不写真实历史） |
+| 工作区呈现 | 已实现（固定流程与底栏；次要块默认折叠；恢复列宽） |
 | 无 Key 时的聊天兜底 | 已实现（助手 → 环境变量 Key → 本地指令 / actions） |
 | 前端 CI | 已实现（typecheck + vitest + 版本图边脚本） |
 | Windows 打包 | 已实现（`.\package-windows.ps1`；可建 venv；sidecar 可复用 / `-ForceRebuild`） |

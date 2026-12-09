@@ -32,15 +32,21 @@ export function RunResultPanel({
   explainLoading?: boolean;
   onExplain?: () => void;
 }) {
-  if (notice) {
-    return <div className="empty">{notice}</div>;
-  }
-
   if (!result) {
-    return <div className="empty">模型结果会显示样本量、R2、系数、标准误、统计量和 p 值。</div>;
+    return (
+      <div className="empty">
+        {notice ? <p className="note">{notice}</p> : null}
+        模型结果会显示样本量、R2、系数、标准误、统计量和 p 值。
+      </div>
+    );
   }
   if (!result.success || !result.results) {
-    return <div className="empty">{result.error ?? "模型没有返回结果。"}</div>;
+    return (
+      <div className="empty">
+        {notice ? <p className="note">{notice}</p> : null}
+        {result.error ?? "模型没有返回结果。"}
+      </div>
+    );
   }
 
   const diagnostics = result.diagnostics || {};
@@ -51,6 +57,7 @@ export function RunResultPanel({
 
   return (
     <div className="table-wrap">
+      {notice ? <p className="note">{notice}</p> : null}
       <div className="metric-row">
         <span>{modelLabel(result.model_type)}</span>
         <span>状态={result.execution_status ?? (result.success ? "executed" : "failed")}</span>
@@ -68,7 +75,7 @@ export function RunResultPanel({
         </div>
       ) : null}
       {vif.length || residuals || balance ? (
-        <details className="advanced-diagnostics" open>
+        <details className="advanced-diagnostics">
           <summary>进阶诊断（VIF / 残差 / 类别平衡）</summary>
           {vif.length ? (
             <div className="table-wrap">
