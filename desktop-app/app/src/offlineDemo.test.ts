@@ -15,6 +15,7 @@ describe("offlineDemo", () => {
   it("exposes three selectable demo packs", () => {
     expect(OFFLINE_DEMO_OPTIONS).toHaveLength(3);
     expect(OFFLINE_DEMO_OPTIONS.map((item) => item.id)).toEqual(["city-panel", "wage-ols", "school-rdd"]);
+    expect(OFFLINE_DEMO_OPTIONS.every((item) => item.theme && item.model)).toBe(true);
   });
 
   it("builds a 126-row synthetic panel profile", () => {

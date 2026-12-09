@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowRightLeft,
-  BookOpen,
   ChevronDown,
   Cpu,
   Database,
@@ -184,7 +183,9 @@ import {
 import { AnalysisFlow } from "./components/AnalysisFlow";
 import { FirstLaunchPrompt } from "./components/FirstLaunchPrompt";
 import { ImportDataPanel } from "./components/ImportDataPanel";
+import { SampleDemoMenu } from "./components/SampleDemoMenu";
 import {
+  OFFLINE_DEMO_OPTIONS,
   OFFLINE_DEMO_WARNING,
   applyOfflineDemoScenario,
   buildOfflineDemoDictionary,
@@ -211,7 +212,6 @@ import {
   SettingsDialog,
   UserGuideView,
 } from "./components/WorkbenchChrome";
-
 
 const QUESTION_PLACEHOLDER = `例如：${SAMPLE_SCENARIO.question}`;
 const COLUMNS_PLACEHOLDER = `例如：${SAMPLE_SCENARIO.columns}`;
@@ -555,6 +555,7 @@ export default function App() {
     const demoFile = createOfflineDemoFile(id);
     const demoProfile = buildOfflineDemoProfile(id);
     const scenario = applyOfflineDemoScenario(id);
+    const option = OFFLINE_DEMO_OPTIONS.find((item) => item.id === id);
     fileRef.current = demoFile;
     setFile(demoFile);
     setProfile(demoProfile);
@@ -578,7 +579,11 @@ export default function App() {
     setSettingsSnapshot(null);
     setActiveStep(1);
     setShowReportPage(false);
-    setStatus(`已进入离线演示（${id}）。点「继续」进入研究设定；模拟结果不会写入真实历史。`);
+    setStatus(
+      option
+        ? `已载入示例「${option.theme}」· ${option.model}。点「继续」进入研究设定；演示结果不会写入真实历史。`
+        : "已载入示例。点「继续」进入研究设定。"
+    );
   }
 
   function exitOfflineDemo() {
@@ -1373,11 +1378,13 @@ export default function App() {
     setSettingsOpen(false);
     const preset = detectPreset(next);
     const tip =
-      preset === "modelarts"
-        ? `已按华为 ModelArts 保存（模型 ${next.model}）。`
-        : preset === "deepseek"
-          ? `已按 DeepSeek 官方保存（模型 ${next.model}）。`
-          : "模型 API 已就绪。";
+      preset === "openai"
+        ? `已按 OpenAI 保存（模型 ${next.model}）。`
+        : preset === "anthropic"
+          ? `已按 Anthropic 保存（模型 ${next.model}）。`
+          : preset === "deepseek"
+            ? `已按 DeepSeek 保存（模型 ${next.model}）。`
+            : "模型 API 已就绪。";
     setStatus(next.enabled ? tip : "已切换为本地规则。");
   }
 
@@ -2003,11 +2010,7 @@ export default function App() {
     }
     if (!requireRunVariables()) return;
 
-    if (settingsAreStale()) {
-      setActiveStep(2);
-      setStatus("研究设定已变化，请重新确认研究设定。");
-      return;
-    }
+    // 设定/模型变更后横幅会提示「重新确认并运行」；点运行本身即确认，不再强制跳回第 2 步。
 
     if (offlineDemoActive) {
       if (!offlineDemoSupportedModel(modelType, offlineDemoId)) {
@@ -2505,7 +2508,7 @@ export default function App() {
       <header className="topbar">
         <div className="topbar-left">
           <div>
-            <p className="eyebrow">计量建模小计 · v0.10.8</p>
+            <p className="eyebrow">计量建模小计 · v0.10.17</p>
             <h1>研究工作台</h1>
           </div>
         </div>
@@ -2526,15 +2529,6 @@ export default function App() {
           >
             <RotateCcw size={16} />
             <span>恢复列宽</span>
-          </button>
-          <button
-            className="icon-button"
-            type="button"
-            onClick={() => { setShowGuideDrawer(true); setStepTipDismissed(false); }}
-            title="使用文档"
-            aria-label="使用文档"
-          >
-            <BookOpen size={18} />
           </button>
           <button
             className={`icon-button settings-button ${modelSettings.enabled ? "settings-active" : ""}`}
@@ -2641,9 +2635,19 @@ export default function App() {
               </aside>
               <section className="report-preview-pane">
                 {report.trim() ? (
-                  <MarkdownBody value={report} className="report report-rendered chat-markdown" />
+                  <article className="report-document">
+                    <header className="report-document-masthead">
+                      <p>Econometrics Agent Workbench</p>
+                      <strong>计量分析报告</strong>
+                      <span>自动整理 · 可导出 Markdown / PDF / Word</span>
+                    </header>
+                    <MarkdownBody value={report} className="report report-rendered chat-markdown" />
+                    <footer className="report-document-foot">
+                      本页为工作台预览样式；导出文件将保留 Markdown 结构与表格。
+                    </footer>
+                  </article>
                 ) : (
-                  <div className="report report-empty">尚未生成报告。点击上方"生成/刷新报告"开始。</div>
+                  <div className="report report-empty">尚未生成报告。点击上方「生成/刷新」开始。</div>
                 )}
               </section>
               <aside className="report-ai-tools" style={reportAiOpen ? { flex: 1 } : undefined}>
@@ -2712,19 +2716,7 @@ export default function App() {
                     <span>选择</span>
                     <input type="file" accept=".csv,.xlsx,.xls" onChange={onFileChange} />
                   </label>
-                  <button type="button" onClick={loadSampleScenario} disabled={isWorking} title="加载示例数据（仅预填，不自动跑模型）">
-                    <Sparkles size={16} />
-                    <span>{busy === "sample" ? "准备中" : "示例"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => enterOfflineDemo("city-panel")}
-                    disabled={isWorking}
-                    title="离线演示（默认城市面板；中栏可切换其他演示）"
-                  >
-                    <span>离线演示</span>
-                  </button>
+                  <SampleDemoMenu disabled={isWorking} onSelect={enterOfflineDemo} />
                 </div>
                 <div className="filename">{file?.name ?? "尚未选择文件"}</div>
                 <SampleScenarioBrief profile={profile} stage={sampleStage} />
@@ -2740,7 +2732,15 @@ export default function App() {
                 onPointerDown={(event) => startPanelResize("left", "data", event)}
                 onDoubleClick={() => resetPanelRail("left")}
               />
-              <details className="progressive-section" open={runs.length > 0}>
+              <details
+                className="progressive-section"
+                ref={(node) => {
+                  if (node && node.dataset.defaultOpened !== "1") {
+                    node.open = true;
+                    node.dataset.defaultOpened = "1";
+                  }
+                }}
+              >
                 <summary>版本历史（默认可折叠）</summary>
                 <Panel title="版本历史" icon={<History size={17} />}>
                   <ModelRunHistory
@@ -2794,7 +2794,7 @@ export default function App() {
               ) : null}
               {settingsAreStale() ? (
                 <div className="workflow-stale" role="status">
-                  研究设定或模型已变更，旧结果仅供回看；请重新确认并运行。已保存的历史版本不受影响。
+                  研究设定或模型已变更，旧结果仅供回看；直接点「运行模型」即可按当前设定重跑。已保存的历史版本不受影响。
                 </div>
               ) : null}
               <div className="workspace-scroll">
@@ -2807,7 +2807,6 @@ export default function App() {
                     const input = document.querySelector('.rail-left input[type="file"]') as HTMLInputElement | null;
                     input?.click();
                   }}
-                  onLoadSample={() => void loadSampleScenario()}
                   onOfflineDemo={enterOfflineDemo}
                 />
               ) : null}
@@ -2961,6 +2960,28 @@ export default function App() {
                     <Play size={16} />
                     <span>{primaryActionForStep(activeStep, workflowFlags()).label}</span>
                   </button>
+                  {!showChat ? (
+                    <button
+                      type="button"
+                      className="footer-chat-button"
+                      onClick={() => setShowChat(true)}
+                      title="打开小计回答"
+                    >
+                      <MessageSquare size={18} />
+                      <span>小计</span>
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="footer-guide-button"
+                    onClick={() => {
+                      setShowGuideDrawer(true);
+                      setStepTipDismissed(false);
+                    }}
+                    title="使用引导"
+                  >
+                    <HelpCircle size={20} />
+                  </button>
                 </div>
               </div>
               </div>
@@ -3056,46 +3077,30 @@ export default function App() {
                   </div>
                 </div>
               </aside>
-            ) : (
-              <button
-                className="floating-chat-launcher"
-                type="button"
-                onClick={() => setShowChat(true)}
-                title="打开小计回答"
-              >
-                <MessageSquare size={20} />
-                <span>小计</span>
-              </button>
-            )}
+            ) : null}
           </>
         )}
 
         {showGuideDrawer ? (
-          <>
-            <div className="guide-drawer-backdrop" onClick={() => setShowGuideDrawer(false)} />
-            <aside className="guide-drawer">
+          <div className="guide-drawer-backdrop" onClick={() => setShowGuideDrawer(false)}>
+            <aside
+              className="guide-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="guide-drawer-title"
+              onClick={(event) => event.stopPropagation()}
+            >
               <div className="guide-drawer-head">
-                <h2>新手引导</h2>
+                <h2 id="guide-drawer-title">新手引导</h2>
                 <button className="icon-button" type="button" onClick={() => setShowGuideDrawer(false)} title="关闭">
                   <X size={18} />
                 </button>
               </div>
               <div className="guide-panel">
-                <UserGuideView />
+                <UserGuideView onClose={() => setShowGuideDrawer(false)} />
               </div>
             </aside>
-          </>
-        ) : null}
-
-        {!showReportPage ? (
-          <button
-            className="guide-floating-button"
-            type="button"
-            onClick={() => { setShowGuideDrawer(true); setStepTipDismissed(false); }}
-            title="使用文档"
-          >
-            <HelpCircle size={22} />
-          </button>
+          </div>
         ) : null}
       </section>
     </main>

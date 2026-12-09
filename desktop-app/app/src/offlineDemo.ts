@@ -13,6 +13,10 @@ export type OfflineDemoId = "city-panel" | "wage-ols" | "school-rdd";
 
 export type OfflineDemoOption = {
   id: OfflineDemoId;
+  /** 主题，展示在菜单主行 */
+  theme: string;
+  /** 计量模型，展示在菜单主行 */
+  model: string;
   title: string;
   blurb: string;
 };
@@ -20,17 +24,23 @@ export type OfflineDemoOption = {
 export const OFFLINE_DEMO_OPTIONS: OfflineDemoOption[] = [
   {
     id: "city-panel",
-    title: "城市面板 · 数字经济",
-    blurb: "14 城 × 9 年，面板固定效应演示"
+    theme: "城市数字经济面板",
+    model: "面板固定效应",
+    title: "城市数字经济面板 · 面板固定效应",
+    blurb: "14 城 × 9 年，数字经济与绿色全要素生产率"
   },
   {
     id: "wage-ols",
-    title: "截面工资 · OLS",
-    blurb: "120 人截面，教育与工资相关"
+    theme: "截面工资回报",
+    model: "OLS 多元回归",
+    title: "截面工资回报 · OLS 多元回归",
+    blurb: "120 人截面，教育、经验与工资"
   },
   {
     id: "school-rdd",
-    title: "分数门槛 · 锐断点",
+    theme: "录取分数门槛",
+    model: "锐断点回归（RDD）",
+    title: "录取分数门槛 · 锐断点回归（RDD）",
     blurb: "合成执行变量与成绩跳跃"
   }
 ];
@@ -305,26 +315,80 @@ export function buildOfflineDemoReport(
   id: OfflineDemoId = "city-panel"
 ): string {
   const pack = packOf(id);
-  return `# 离线演示研究报告
+  const option = OFFLINE_DEMO_OPTIONS.find((item) => item.id === pack.id);
+  const run = buildOfflineDemoRun(modelType || pack.modelType, independents, id);
+  const results = run.results;
+  const coefRows = (results?.coefficients ?? [])
+    .map((item) => {
+      const coef = item.coefficient == null ? "—" : String(item.coefficient);
+      const se = item.std_error == null ? "—" : String(item.std_error);
+      const p = item.p_value == null ? "—" : String(item.p_value);
+      return `| ${item.variable} | 待核 | ${coef} | ${se} | — | ${p} |`;
+    })
+    .join("\n");
+  const generatedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
+  const shortQuestion = question.trim().replace(/\s+/g, " ");
+  const titleQuestion = shortQuestion.length > 42 ? `${shortQuestion.slice(0, 42)}…` : shortQuestion;
 
-> ${OFFLINE_DEMO_WARNING}
+  return `# 计量分析报告（离线演示）
 
-## 研究问题
-${question}
+> **重要声明**：${OFFLINE_DEMO_WARNING}
 
-## 数据与设定
-演示包：${OFFLINE_DEMO_OPTIONS.find((item) => item.id === pack.id)?.title ?? pack.id}；${pack.rows.length} 条观测。
+| 项目 | 内容 |
+| --- | --- |
+| 报告标题 | 计量分析报告（离线演示） |
+| 研究问题 | ${titleQuestion || "（未填写）"} |
+| 演示主题 | ${option?.theme ?? pack.id} |
+| 计量模型 | ${modelType || pack.modelType} |
+| 有效样本量 | ${pack.rows.length} |
+| 生成时间 | ${generatedAt} |
+| 文档性质 | 教学演示草稿，不可作为研究结论 |
 
-研究结果：${dependent}；影响因素：${independents.join("、")}；模型：${modelType}。
+---
 
-## 模拟结果
-核心变量系数为固定演示值，仅用于体验阅读流程，不会随设定重新估计。
+## 一、研究问题
 
-## 风险与边界
-没有执行真实回归、诊断或因果识别。变量单位与来源待核验；不能据此作出研究结论。
+${question.trim() || "（未填写）"}
 
-## 下一步
-退出演示，导入真实数据并连接分析服务，再核对模型假设和稳健性。
+## 二、数据与模型设定
+
+| 项目 | 设定 |
+| --- | --- |
+| 演示包 | ${option?.title ?? pack.id} |
+| 被解释变量（Y） | ${dependent || "—"} |
+| 解释变量（X） | ${independents.join("、") || "—"} |
+| 估计模型 | ${modelType || pack.modelType} |
+| 样本量 | ${pack.rows.length} 条观测 |
+
+${option?.blurb ? `说明：${option.blurb}。` : ""}
+
+## 三、估计结果（演示值）
+
+### 3.1 拟合概览
+
+- 有效样本量：${results?.sample_size ?? pack.rows.length}
+- R²：${results?.r_squared ?? "—"}
+- 调整后 R²：${results?.r_squared_adjusted ?? "—"}
+
+### 3.2 系数表
+
+| 变量 | 单位 | 系数 | 标准误 | 统计量 | p 值 |
+| --- | --- | ---: | ---: | ---: | ---: |
+${coefRows || "| — | — | — | — | — | — |"}
+
+> 上表系数为固定演示值，仅用于体验报告阅读流程；切换变量后不会重新估计。
+
+## 四、风险与边界
+
+- 未执行真实回归、诊断或因果识别。
+- 变量单位与来源待核验。
+- 不能据此作出政策或学术研究结论。
+
+## 五、下一步建议
+
+1. 退出离线演示，导入真实数据。
+2. 连接分析服务并完成字段核对。
+3. 按识别策略补充稳健性检验后，再撰写正式报告。
 `;
 }
 
